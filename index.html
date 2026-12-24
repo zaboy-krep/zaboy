@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ЗАБОЙ — расчёт крепи горной выработки</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Локальная копия polygon-clipping (булевы операции над полигонами).
+     Файл лежит рядом с index.html — интернет не нужен.
+     Глобал: window.polygonClipping. -->
+    <script src="polygon-clipping.umd.min.js"></script>
+    <!-- Библиотека булевых операций над полигонами (union/intersection/difference).
+     Глобал: window.polygonClipping. Нужна для объединения контуров с выработкой. -->
+    <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script>
+</head>
+<body>
+<div class="app">
+
+    <div class="left-col">
+        <div id="warnings-container" class="warnings"></div>
+
+        <div class="drawing-area">
+            <svg id="svg-canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+
+            <div class="floating-panel">
+                    <!-- Строка «Выработка / Гор.» — показывается по кнопке «Выработка» (btn-excavation).
+                         HTML (не SVG), чтобы drawSVG не стирал. Поля прозрачные, без рамки. -->
+                <div id="excavation-row" class="excavation-row" style="display:none;">
+                    <!-- «Гор.» — иконка-подпись «Горизонт» (отметка уровня, без цифр) -->
+                    <span class="excavation-label" title="Гор.">
+                        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round">
+                            <!-- Горизонтальная линия привязки -->
+                            <line x1="3" y1="16" x2="14" y2="16"/>
+                            <!-- Вертикальная выносная линия -->
+                            <line x1="14" y1="16" x2="14" y2="9"/>
+                            <!-- Засечка-стрелка (заполненная) -->
+                            <polygon points="14,16 11,13 17,13" fill="currentColor"/>
+                        </svg>
+                    </span>
+                    <input id="inp-excavation-gor" class="excavation-input excavation-gor" type="text" placeholder="" autocomplete="off" maxlength="12">
+
+                    <!-- «Выработка» — иконка-подпись «Наименование» (бирка с линиями) -->
+                    <span class="excavation-label" title="Выработка">
+                        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 6h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/>
+                            <line x1="8" y1="10" x2="16" y2="10"/>
+                            <line x1="8" y1="14" x2="13" y2="14"/>
+                        </svg>
+                    </span>
+                    <input id="inp-excavation-name" class="excavation-input excavation-name" type="text" placeholder="" autocomplete="off" maxlength="40">
+
+                    <!-- Вторая строка: ПК — иконка-подпись «Привязка» (геодезический маркер) -->
+                    <div class="excavation-row2">
+                        <span class="excavation-label" title="ПК">
+                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+                                <circle cx="12" cy="9" r="2.5"/>
+                                <ellipse cx="12" cy="20" rx="7" ry="2"/>
+                            </svg>
+                        </span>
+                        <input id="inp-excavation-pk" class="excavation-input excavation-pk" type="text" placeholder="" autocomplete="off" maxlength="60">
+                    </div>
+                </div>
+                <div id="tables-row">
+
+                    <div id="sec-col">
+                        <div class="squares-floating">
+                            <div class="square-box">
+                                <div class="title">Сечение в проходке</div>
+                                <div class="value"><span id="val-s-pass">0,0</span><span class="unit">м²</span></div>
+                            </div>
+                            <div class="square-box">
+                                <div class="title">Сечение в свету</div>
+                                <div class="value"><span id="val-s-light">0,0</span><span class="unit">м²</span></div>
+                            </div>
+                        </div>
+
+                        <div class="view-switcher">
+                            <button id="btn-view-section" class="view-btn active" data-view="section" title="Поперечное сечение">
+                                <!-- Иконка сечения (с анкерами) -->
+                                <svg width="58" height="58" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M 7 26 V 16 A 9 9 0 0 1 25 16 V 26 Z" fill="#ffffff" stroke="none" />
+                                    <path d="M 7 26 V 16 A 9 9 0 0 1 25 16 V 26" />
+                                    <line x1="7" y1="26" x2="25" y2="26" />
+                                    <line x1="9" y1="12" x2="7" y2="7" />
+                                    <line x1="13" y1="8.2" x2="12" y2="4" />
+                                    <line x1="19" y1="8.2" x2="20" y2="4" />
+                                    <line x1="23" y1="12" x2="25" y2="7" />
+                                </svg>
+                            </button>
+
+                            <button id="btn-view-longitudinal" class="view-btn" data-view="long" title="Продольный разрез">
+                                <!-- Иконка разреза (с анкерами и обрывом слева) -->
+                                <svg width="48" height="48" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M 4 8 L 28 8 L 28 26 L 4 26 Z" fill="#ffffff" stroke="none" />
+                                    <line x1="4" y1="8" x2="28" y2="8" />
+                                    <line x1="4" y1="26" x2="28" y2="26" />
+                                    <line x1="28" y1="8" x2="28" y2="26" />
+                                    <line x1="7" y1="8" x2="7" y2="4" />
+                                    <line x1="13" y1="8" x2="13" y2="4" />
+                                    <line x1="19" y1="8" x2="19" y2="4" />
+                                    <line x1="25" y1="8" x2="25" y2="4" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="support-col">
+                        <div id="params-table" class="params-table">
+                            <div class="table-title">Параметры крепления</div>
+                            <table><tbody id="params-tbody"></tbody></table>
+                        </div>
+                        <div id="mats-mini" class="params-table">
+                            <div class="table-title">Расход материалов на 1 п.м.</div>
+                            <table><tbody id="mats-tbody"></tbody></table>
+                        </div>
+                        <div id="lag-table" class="params-table">
+                            <div class="table-title">Отставание крепи от груди забоя</div>
+                            <table><tbody id="lag-tbody"></tbody></table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            <!-- === ПАНЕЛЬ ИНСТРУМЕНТОВ КОНТУРА === -->
+
+            <!-- === ПАНЕЛЬ ИНСТРУМЕНТОВ: один ряд, внизу поля рисовки, по правому краю === -->
+            <div class="tool-panel">
+                <!-- Группа 1: «Выработка» + «Ориентировка» -->
+                <div class="tool-group tool-group-excavation">
+                    <button class="tool-btn" id="btn-excavation" title="Выработка (название / горизонт)">
+                        <!-- Иконка: «чеклист» — скруглённый прямоугольник + три галочки + три линии -->
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3.5" y="3.5" width="17" height="17" rx="2.5"></rect>
+                            <polyline points="6.5 8.5 8 10 10.5 7.5"></polyline>
+                            <polyline points="6.5 12.5 8 14 10.5 11.5"></polyline>
+                            <polyline points="6.5 16.5 8 18 10.5 15.5"></polyline>
+                            <line x1="12.5" y1="9" x2="17" y2="9"></line>
+                            <line x1="12.5" y1="13" x2="17" y2="13"></line>
+                            <line x1="12.5" y1="17" x2="17" y2="17"></line>
+                        </svg>
+                    </button>
+                    <button class="tool-btn" id="btn-orientation" title="Ориентировка (азимут / компас)">
+                        <!-- Иконка: «Ориентировка» — компас со стрелкой N -->
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"/>
+                            <polygon points="12,5 15,14 12,12 9,14" fill="currentColor"/>
+                            <text x="12" y="4" font-size="3" font-family="sans-serif" font-weight="bold" text-anchor="middle" fill="currentColor" stroke="none">N</text>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Группа 2: инструменты рисования (Контур → Анкер → Текст) -->
+                <div class="tool-group tool-group-tools">
+                    <button class="tool-btn" id="btn-contour-toggle" title="Произвольный контур (Расширение)">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                            <defs>
+                                <pattern id="contour-hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                                    <line x1="0" y1="0" x2="0" y2="3" stroke="#0f172a" stroke-width="0.6" opacity="0.55"/>
+                                </pattern>
+                            </defs>
+                            <!-- ВАЖНО: d — одна строка без переносов внутри кавычек, кавычка закрыта перед /> -->
+                            <path fill="url(#contour-hatch)" fill-rule="evenodd" d="M 2.6 20 L 2.8 15.8 L 1.9 13.0 L 2.6 10.2 L 1.8 8.2 L 3.4 5.4 L 4.8 4.0 L 6.2 2.2 L 9.0 1.6 L 12.0 1.0 L 15.0 1.7 L 17.2 2.9 L 19.2 4.8 L 20.8 7.2 L 21.8 9.8 L 22.2 12.6 L 21.9 15.4 L 22.4 20 Z M 6.5 20 L 6.5 12.5 A 5.5 5.5 0 0 1 17.5 12.5 L 17.5 20 Z"/>
+                            <path d="M 6.5 20 L 6.5 12.5 A 5.5 5.5 0 0 1 17.5 12.5 L 17.5 20 Z" stroke="#0f172a" stroke-width="1.1" stroke-linejoin="round" fill="none"/>
+                            <line x1="6.5" y1="20" x2="17.5" y2="20" stroke="#0f172a" stroke-width="1.1"/>
+                            <path d="M 2.6 20 L 2.8 15.8 L 1.9 13.0 L 2.6 10.2 L 1.8 8.2 L 3.4 5.4 L 4.8 4.0 L 6.2 2.2 L 9.0 1.6 L 12.0 1.0 L 15.0 1.7 L 17.2 2.9 L 19.2 4.8 L 20.8 7.2 L 21.8 9.8 L 22.2 12.6 L 21.9 15.4 L 22.4 20 Z" stroke="#10b981" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+                        </svg>
+                    </button>
+                    <!-- Анкер — ПЕРЕД Текстом (порядок: Контур → Анкер → Текст) -->
+                    <button class="tool-btn" id="btn-anchor-toggle" title="Анкер (ручная рисовка)">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                            <path d="M 6.5 20 L 6.5 12.5 A 5.5 5.5 0 0 1 17.5 12.5 L 17.5 20 Z" stroke="#0f172a" stroke-width="1.1" stroke-linejoin="round" fill="none"/>
+                            <line x1="6.5" y1="20" x2="17.5" y2="20" stroke="#0f172a" stroke-width="1.0"/>
+                            <line x1="7.4" y1="12.2" x2="4.4" y2="4.6" stroke="#10b981" stroke-width="1.5" stroke-linecap="round"/>
+                            <line x1="9.6" y1="8.6" x2="8.4" y2="2.6" stroke="#10b981" stroke-width="1.5" stroke-linecap="round"/>
+                            <line x1="12" y1="7" x2="12" y2="1.4" stroke="#10b981" stroke-width="1.5" stroke-linecap="round"/>
+                            <line x1="14.4" y1="8.6" x2="15.6" y2="2.6" stroke="#10b981" stroke-width="1.5" stroke-linecap="round"/>
+                            <line x1="16.6" y1="12.2" x2="19.6" y2="4.6" stroke="#10b981" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                    <button class="tool-btn" id="btn-text-toggle" title="Текст (подпись)">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                            <text x="4" y="23" font-family="'Times New Roman', Times, serif" font-size="26" font-weight="500" fill="currentColor">T</text>
+                            <line x1="20" y1="2" x2="20" y2="20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Группа 3: Отмена и Обновить -->
+                <div class="tool-group tool-group-actions">
+                    <button class="tool-btn" id="btn-contour-undo" title="Удалить последний контур/текст">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 14 L4 9 L9 4"></path>
+                            <path d="M4 9 L14 9 A6 6 0 0 1 14 21 L11 21"></path>
+                        </svg>
+                    </button>
+                    <button class="tool-btn" id="btn-reset-all" title="Обновить (сбросить все рисовки)">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M 4 12 A 8 8 0 1 1 6.5 18.2"></path>
+                            <polyline points="4 6 4 12 10 12"></polyline>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="right-col">
+
+        <div class="brand-header">
+            <img class="brand-logo" src="logo.png" alt="ЗАБОЙ">
+            <div class="brand-line"></div>
+        </div>
+
+        <div class="card">
+            <h2>Геометрия выработки</h2>
+            <div class="form-row">
+                <div class="field">
+                    <label for="inp-b">Ширина (B)</label>
+                    <div class="input-group"><input id="inp-b" type="text" inputmode="decimal" value="4,000"><span class="unit">м</span></div>
+                </div>
+                <div class="field">
+                    <label for="inp-h">Высота (H)</label>
+                    <div class="input-group"><input id="inp-h" type="text" inputmode="decimal" value="3,200"><span class="unit">м</span></div>
+                </div>
+            </div>
+            <div class="field">
+                <label for="sel-arch">Форма свода</label>
+                <select id="sel-arch">
+                    <option value="v3" selected>Коробовый В/3</option>
+                    <option value="v4">Коробовый В/4</option>
+                    <option value="semi">Полуциркульный</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Тип крепления</h2>
+            <label class="checkbox-label"><input type="checkbox" id="chk-none"> Без крепления</label>
+            <label class="checkbox-label"><input type="checkbox" id="chk-bolts" checked> Анкеры</label>
+            <label class="checkbox-label" id="lbl-mesh"><input type="checkbox" id="chk-mesh" checked> Сетка</label>
+            <label class="checkbox-label" id="lbl-frame"><input type="checkbox" id="chk-frame"> Армокаркасы</label>
+            <label class="checkbox-label"><input type="checkbox" id="chk-shotcrete" checked> Набрызгбетон</label>
+        </div>
+
+        <div class="card" id="card-bolts">
+            <h2>Параметры анкеров</h2>
+            <div class="form-row">
+                <div class="field">
+                    <label for="inp-bolt-len">Длина анкера</label>
+                    <div class="input-group"><input id="inp-bolt-len" type="text" inputmode="decimal" value="2,0"><span class="unit">м</span></div>
+                </div>
+                <div class="field">
+                    <label for="inp-bolt-step">Сетка анкерования</label>
+                    <div class="input-group"><input id="inp-bolt-step" type="text" inputmode="decimal" value="0,90"><span class="unit">м</span></div>
+                </div>
+            </div>
+            <div class="field">
+                <label for="sel-bolt-type">Тип анкера</label>
+                <select id="sel-bolt-type">
+                    <option value="friction" selected>Фрикционный</option>
+                    <option value="steel-poly">Сталеполимерный</option>
+                    <option value="concrete">Железобетонный</option>
+                    <option value="hydro">Гидрораспорный</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="sel-bolt-scheme">Схема установки</label>
+                <select id="sel-bolt-scheme">
+                    <option value="roof">Только по кровле</option>
+                    <option value="walls" selected>По кровле и бокам</option>
+                </select>
+            </div>
+            <div class="field" id="field-dist-floor">
+                <label for="inp-dist-floor">Расстояние от почвы</label>
+                <div class="input-group"><input id="inp-dist-floor" type="text" inputmode="decimal" value="1,0"><span class="unit">м</span></div>
+            </div>
+        </div>
+
+        <div class="card" id="card-shotcrete">
+            <h2>Параметры набрызгбетона</h2>
+            <div class="field">
+                <label for="inp-shotcrete-t">Толщина крепи</label>
+                <div class="input-group"><input id="inp-shotcrete-t" type="text" inputmode="decimal" value="5"><span class="unit">см</span></div>
+            </div>
+
+            <label class="checkbox-label sep-top" id="lbl-materials"><input type="checkbox" id="chk-materials"> Рассчитать материалы для крепления выработки</label>
+
+            <div id="materials-block">
+                <div class="field">
+                    <label for="inp-len">Длина выработки</label>
+                    <div class="input-group"><input id="inp-len" type="text" inputmode="decimal" value="20,0"><span class="unit">м</span></div>
+                </div>
+
+                <div id="fields-steel-poly-mat">
+                    <div class="form-row">
+                        <div class="field">
+                            <label for="inp-amp-len">Длина ампулы</label>
+                            <div class="input-group"><input id="inp-amp-len" type="text" inputmode="decimal" value="300"><span class="unit">мм</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="inp-amp-count">Кол-во ампул</label>
+                            <div class="input-group"><input id="inp-amp-count" type="text" inputmode="decimal" value="4"><span class="unit">шт</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="fields-concrete-mat">
+                    <div class="form-row">
+                        <div class="field">
+                            <label for="inp-hole-d">Диаметр шпура</label>
+                            <div class="input-group"><input id="inp-hole-d" type="text" inputmode="decimal" value="43"><span class="unit">мм</span></div>
+                        </div>
+                        <div class="field">
+                            <label for="inp-bolt-d">Диаметр анкера</label>
+                            <div class="input-group"><input id="inp-bolt-d" type="text" inputmode="decimal" value="32"><span class="unit">мм</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="big-table">
+                    <table id="tbl-materials">
+                        <thead><tr><th>Показатель</th><th>На 1 п.м.</th><th>На выработку</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="card-lag">
+            <label class="checkbox-label" id="lbl-lag"><input type="checkbox" id="chk-lag"> Отставание крепи от груди забоя</label>
+            <div id="fields-lag">
+                <div class="form-row">
+                    <div class="field" id="wrap-lag-bolts">
+                        <label for="inp-lag-bolts">Отставание анкеров</label>
+                        <div class="input-group"><input id="inp-lag-bolts" type="text" inputmode="decimal" value="0,90"><span class="unit">м</span></div>
+                    </div>
+                    <div class="field" id="wrap-lag-mesh">
+                        <label for="inp-lag-mesh" id="label-lag-mesh">Отставание сетки</label>
+                        <div class="input-group"><input id="inp-lag-mesh" type="text" inputmode="decimal" value="0,90"><span class="unit">м</span></div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="field" id="wrap-lag-shot">
+                        <label for="inp-lag-shot">Отставание набрызгбетона</label>
+                        <div class="input-group"><input id="inp-lag-shot" type="text" inputmode="decimal" value="5,00"><span class="unit">м</span></div>
+                    </div>
+                </div>
+                <div class="lag-empty-note" id="lag-empty">Элементы крепи не выбраны — отставания не задаются</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

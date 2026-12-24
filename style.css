@@ -1,0 +1,457 @@
+/* ============================================================================
+ЗАБОЙ — оформление. Палитра горного массива: графит, породный песок,
+бирюза крепи, янтарь предупреждений.
+========================================================================== */
+:root {
+    --bg: #f0f4f8;
+    --panel-bg: #ffffff;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --border: #cbd5e1;
+    --border-soft: #e4eaf0;
+    --accent: #0f766e;
+    --accent-2: #0d9488;
+    --accent-3: #14b8a6;
+    --danger: #b91c1c;
+    --track: #e2e8f0;
+    --view-btn-h: 56px;
+    --view-btn-gap: 10px;
+    --view-btn-radius: 14px;
+}
+
+/* ГЛАВНОЕ: размеры вместе с отступами и рамкой — поля не вылезают за карточку */
+*, ::before, ::after { box-sizing: border-box; }
+
+html { scrollbar-width: thin; scrollbar-color: var(--accent) var(--track); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--track); border-radius: 8px; }
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #14b8a6, var(--accent));
+    border-radius: 8px; border: 2px solid var(--track);
+}
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #2dd4bf, #115e59); }
+
+body {
+    margin: 0; padding: 20px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; justify-content: center;
+}
+.app { display: flex; gap: 20px; max-width: 1400px; width: 100%; align-items: flex-start; }
+.left-col {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px;
+    position: sticky; top: 20px; height: calc(100vh - 40px); min-height: 600px;
+}
+.right-col { width: 500px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- шапка: логотип слева + изумрудная линия с градиентом вправо ---------- */
+.brand-header {
+    display: flex; align-items: flex-end; gap: 14px;
+    background: none; border: 0; padding: 0; margin: 0; box-shadow: none; width: 100%;
+}
+.brand-logo {
+    height: 52px; width: auto; display: block; flex: 0 0 auto;
+    mix-blend-mode: multiply; line-height: 0;
+}
+.brand-line {
+    flex: 1 1 auto; min-width: 0;
+    height: 4px; /* толщина линии, px — менять здесь */
+    align-self: flex-end; /* по низу логотипа */
+    margin-bottom: 0px; /* чуть приподнять от самого низа — «по линии текста» */
+    background: linear-gradient(90deg, var(--accent) 0%, rgba(20,184,166,.55) 55%, rgba(15,118,110,0) 95%);
+    border-radius: 2px;
+}
+@media (max-width: 1000px) {
+    .brand-header { justify-content: flex-start; }
+    .brand-logo { height: 42px; }
+}
+
+/* ---------- карточки ---------- */
+.card {
+    background: var(--panel-bg); border-radius: 12px; padding: 20px;
+    box-shadow: 0 4px 15px rgba(0,0,0,.05); border: 1px solid var(--border);
+    overflow: hidden;
+}
+h2 { font-size: 1.1rem; margin: 0 0 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+
+/* ---------- поля ---------- */
+.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.form-row:last-child { margin-bottom: 0; }
+.form-row > .field { min-width: 0; }
+.field { display: flex; flex-direction: column; min-width: 0; max-width: 100%; margin-bottom: 12px; }
+.form-row .field { margin-bottom: 0; }
+.field:last-child { margin-bottom: 0; }
+.field > label { font-size: .8rem; font-weight: 600; margin-bottom: 4px; color: #475569; overflow-wrap: break-word; }
+.field > span { min-width: 0; max-width: 100%; }
+.input-group { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; max-width: 100%; }
+.input-group input,
+.input-group select,
+.field > select {
+    width: 100%; min-width: 0; max-width: 100%; height: 38px; padding: 0 30px 0 10px;
+    font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border); border-radius: 6px; background: #fff; color: var(--text);
+    outline: none; transition: border-color .2s, box-shadow .2s;
+}
+.input-group input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(15,118,110,.14); }
+.input-group input[readonly] { background: #f1f5f9; color: var(--text-muted); }
+.input-group .unit { flex: 0 0 auto; white-space: nowrap; color: var(--text-muted); font-size: .85rem; }
+select { cursor: pointer; }
+
+.spin-btns { position: absolute; display: flex; flex-direction: column; gap: 1px; z-index: 5; }
+.spin-btn {
+    width: 100%; flex: 1; min-height: 11px; padding: 0; margin: 0;
+    border: 1px solid var(--border); background: rgba(241,245,249,.95); color: #334155;
+    border-radius: 3px; cursor: pointer; font-size: 8px; line-height: 1;
+    display: flex; align-items: center; justify-content: center; user-select: none;
+}
+.spin-btn:hover { background: #e2e8f0; }
+.spin-btn:active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ---------- чекбоксы ---------- */
+.checkbox-label {
+    display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 600;
+    padding: 5px 0; cursor: pointer; user-select: none; transition: color .2s;
+}
+.checkbox-label input[type="checkbox"],
+.checkbox-label input[type="radio"] { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--accent); flex: 0 0 auto; }
+.checkbox-label.disabled { color: #cbd5e1; cursor: default; }
+.checkbox-label.disabled input { cursor: default; }
+.sep-top { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+#card-lag .checkbox-label { font-weight: 600; font-size: .9rem; }
+#fields-lag { display: none; margin-top: 14px; }
+#card-lag.on #fields-lag { display: block; }
+.lag-empty-note { display: none; font-size: .85rem; color: var(--text-muted); font-weight: 600; }
+#materials-block { display: none; margin-top: 16px; }
+#fields-steel-poly-mat, #fields-concrete-mat { display: none; }
+
+/* ---------- предупреждения ---------- */
+.warnings:empty { display: none; }
+.warnings { display: flex; flex-direction: column; gap: 10px; }
+.warning {
+    background: #fff1f2; color: #be123c; border-left: 6px solid #e11d48;
+    padding: 12px 16px; border-radius: 8px; font-size: .95rem; font-weight: 600;
+    display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 12px rgba(225,29,72,.15);
+}
+.warning::before { content: "⚠"; font-size: 1.4rem; color: #e11d48; }
+
+/* ---------- чертёж ---------- */
+.drawing-area {
+    background: var(--panel-bg); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,.05); overflow: hidden; flex: 1; position: relative;
+}
+#svg-canvas { width: 100%; height: 100%; display: block; }
+.floating-panel {
+    position: absolute; top: 20px; left: 20px; right: 20px; z-index: 10; pointer-events: none;
+}
+#tables-row { display: flex; gap: 16px; align-items: flex-start; width: 100%; }
+#sec-col {
+    display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
+    flex: 0 0 auto; width: max-content; max-width: 100%; min-width: 0;
+}
+.squares-floating {
+    background: rgba(255,255,255,.85); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 16px 20px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,.1);
+    border: 1px solid rgba(255,255,255,.4);
+    display: flex; flex-direction: column; gap: 12px; width: max-content; max-width: 100%;
+}
+.square-box { display: flex; flex-direction: column; }
+.square-box .title { font-size: .75rem; color: var(--text); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; white-space: nowrap; }
+.square-box .value { font-size: 1.6rem; font-weight: 800; color: var(--text); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.square-box .value .unit { font-size: .9rem; color: var(--text-muted); margin-left: 4px; }
+
+/* ---------- кнопки видов: порода, компактные иконки ---------- */
+.view-switcher {
+    display: flex; gap: var(--view-btn-gap); width: 0; min-width: 100%;
+    margin: 0; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none;
+}
+.view-btn {
+    --dip: 26deg;
+    pointer-events: auto; position: relative; isolation: isolate; overflow: hidden;
+    flex: 1 1 0; min-width: 0; height: var(--view-btn-h); padding: 0 10px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--view-btn-radius); border: 1px solid rgba(93,107,115,.45);
+    color: #12312f; cursor: pointer;
+    background: linear-gradient(158deg, #fbf8f2 0%, #f0e9dd 46%, #e3ddd2 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(55,66,74,.10), 0 6px 18px rgba(30,41,45,.18);
+    transition: transform .16s cubic-bezier(.2,.9,.3,1.4), box-shadow .2s ease, border-color .2s ease;
+}
+.view-btn:nth-child(2) { --dip: -11deg; }
+.view-btn::before {
+    content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .95;
+    background-image:
+        radial-gradient(ellipse 58% 66% at 50% 50%, rgba(255,255,255,.80), rgba(255,255,255,.34) 58%, rgba(255,255,255,0) 100%),
+        repeating-linear-gradient(var(--dip),
+            rgba(120,102,74,.30) 0 3px, rgba(160,142,110,.20) 3px 7px, rgba(78,88,94,.34) 7px 8.5px,
+            rgba(196,178,140,.22) 8.5px 14px, rgba(96,106,112,.26) 14px 17px,
+            rgba(150,132,96,.18) 17px 22px, rgba(58,68,74,.36) 22px 23px, rgba(178,164,132,.22) 23px 28px),
+        repeating-linear-gradient(calc(var(--dip) + 90deg), rgba(40,48,54,.32) 0 1px, rgba(40,48,54,0) 1px 34px),
+        repeating-linear-gradient(calc(var(--dip) + 76deg), rgba(40,48,54,.20) 0 1px, rgba(40,48,54,0) 1px 21px);
+    transition: filter .25s ease, opacity .25s ease;
+}
+.view-btn svg {
+    position: relative; z-index: 2; width: 46px; height: 46px; flex: 0 0 auto; display: block;
+    filter: drop-shadow(0 1px 0 rgba(255,255,255,.95)) drop-shadow(0 0 3px rgba(255,255,255,.8));
+}
+.view-btn:hover { transform: translateY(-2px); border-color: rgba(15,118,110,.6); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 26px rgba(30,41,45,.24); }
+.view-btn:hover::before { filter: saturate(1.1) brightness(1.03); }
+.view-btn:active { transform: translateY(0) scale(.985); }
+.view-btn.active {
+    color: #062f2c; border-color: rgba(15,118,110,.8);
+    background:
+        linear-gradient(90deg, var(--accent), #2dd4bf) bottom / 100% 3px no-repeat,
+        linear-gradient(158deg, #f6fbfa 0%, #eaf4f1 45%, #dfe9e6 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(15,118,110,.22), 0 10px 26px rgba(15,118,110,.24);
+}
+.view-btn.active::before { opacity: 1; filter: saturate(1.15) contrast(1.05); }
+.view-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ---------- мини-таблицы над чертежом ---------- */
+#support-col {
+    display: flex;
+    flex-direction: row;        /* три таблицы в один ряд (три колонки) — было column */
+    align-items: flex-start;    /* выравнивание таблиц по верху */
+    gap: 16px;                  /* расстояние МЕЖДУ таблицами-колонками — менять здесь (px) */
+    flex: 1 1 auto;             /* колонка таблиц занимает оставшееся место справа от #sec-col */
+    min-width: 0;               /* чтобы таблицы могли сжиматься, не вылезая за поле рисовки */
+    max-width: 100%;
+}
+.params-table .table-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--accent); margin-bottom: 6px; white-space: nowrap; }
+.params-table table { width: 100%; border-collapse: collapse; margin: 0; }
+.params-table td, .params-table th { padding: 4px 0; border: 0; font-size: .85rem; text-align: left; white-space: nowrap; }
+.params-table td:first-child { color: var(--text-muted); padding-right: 12px; }
+.params-table td:last-child { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+/* Белая подложка каждой таблицы в ряду (была на родителе — теперь на самой таблице) */
+.params-table {
+    background: #ffffff;        /* белая подложка таблицы — менять здесь (цвет) */
+    border-radius: 8px;         /* скругление углов — подставь своё значение, если было */
+    padding: 8px 10px;          /* внутренние отступы, чтобы текст не лип к краю — менять здесь (px) */
+    box-shadow: 0 1px 3px rgba(0,0,0,.08); /* лёгкая тень (если была) — можно убрать */
+       flex: 0 0 312px;            /* ТОЧНАЯ ширина каждой таблицы в ряду — менять здесь (px) */
+       max-width: 100%;            /* на узких экранах таблица не вылезет за поле */
+    min-width: 0;
+}
+
+/* ---------- большая таблица материалов ---------- */
+.big-table { margin-top: 14px; overflow-x: auto; }
+#tbl-materials { width: 100%; border-collapse: collapse; font-size: .9rem; }
+#tbl-materials th, #tbl-materials td { padding: 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+#tbl-materials th { color: var(--text-muted); font-weight: 600; font-size: .8rem; }
+#tbl-materials th:first-child, #tbl-materials td:first-child { text-align: left; }
+#tbl-materials tr:last-child td { border-bottom: none; }
+#tbl-materials tbody tr:hover { background: #f0fdfa; }
+
+/* ---------- адаптив ---------- */
+@media (max-width: 1000px) {
+    .app { flex-direction: column; }
+    .left-col { position: static; height: auto; }
+    .right-col { width: 100%; }
+    .drawing-area { min-height: 500px; height: 70vh; }
+    .floating-panel { top: 12px; left: 12px; right: 12px; }
+    .squares-floating .square-box .title { white-space: normal; }
+    .brand-header { justify-content: flex-start; }
+    .brand-logo { height: 42px; }
+}
+@media (max-width: 680px) {
+    body { padding: 12px; }
+    .form-row { grid-template-columns: minmax(0, 1fr); }
+    #tables-row { flex-direction: column; }
+    .squares-floating { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .view-btn { transition: none; }
+}
+
+#materials-block { margin-top: 14px; } /* отступ полей материалов от чекбокса */
+
+/* ===== ПЕРЕБИВАНИЕ ИНЛАЙН-ШРИФТА КАРТОЧКИ ОТСТАВАНИЙ =====
+   app.js (normalizeLagCard) ставит #lbl-lag размер/жирность инлайном;
+   !important в CSS сильнее инлайна, поэтому заголовок всё равно как h2 */
+#lbl-lag,
+#lbl-mode-calc {
+    font-size: 1.1rem !important; /* как у h2 («Параметры анкеров») — менять здесь */
+    font-weight: 700 !important; /* как у h2 */
+}
+
+/* ===== ЗАГОЛОВКИ-ЧЕКБОКСЫ КАРТОЧЕК «МАТЕРИАЛЫ» И «ОТСТАВАНИЯ» =====
+   Размер и жирность — как у h2 всех карточек («Параметры анкеров» и т.д.),
+   но БЕЗ линии под текстом: карточка выглядит простой, как все.
+   !important нужен, чтобы перебить инлайн-стили, которые ставит app.js. */
+#lbl-materials,
+#lbl-lag,
+#card-materials > label.checkbox-label,
+#card-lag > label.checkbox-label {
+    font-size: 1.1rem !important; /* как у h2 — менять здесь */
+    font-weight: 700 !important; /* как у h2 */
+    color: var(--text); /* обычный тёмный цвет заголовков */
+    margin: 0 0 16px 0; /* отступ до содержимого, как у h2 */
+    padding-bottom: 0 !important; /* убираем запас под черту */
+    border-bottom: 0 !important; /* УБИРАЕМ черту под текстом */
+    border-top: 0 !important; /* убираем разделитель, если остался от sep-top */
+    margin-top: 0 !important;
+}
+/* галочка чуть крупнее, чтобы соответствовать заголовочному кеглю */
+#lbl-materials input[type="checkbox"],
+#lbl-lag input[type="checkbox"],
+#card-materials > label.checkbox-label input[type="checkbox"],
+#card-lag > label.checkbox-label input[type="checkbox"] {
+    width: 18px; /* размер галочки — менять здесь */
+    height: 18px;
+}
+
+.tool-btn.active:hover { transform: translateY(-2px); } /* ховер как у обычной кнопки */
+
+/* Стиль для заблокированных кнопок инструментов */
+.tool-btn.disabled {
+    cursor: not-allowed;
+    filter: grayscale(100%);
+    background: #e2e8f0 !important; /* Серый фон вместо текстуры */
+    border-color: #cbd5e1 !important;
+}
+
+/* ГАРАНТИЯ ВИДИМОСТИ ПАНЕЛИ ИНСТРУМЕНТОВ */
+.drawing-area { position: relative !important; } /* Обязательно для absolute внутри */
+.tool-panel {
+    position: absolute !important;   /* позиционируем внутри .drawing-area (там position: relative) */
+    top: auto !important;            /* снять прежнее top: 20px — панель больше не сверху */
+    bottom: 16px !important;         /* прижать к НИЖНЕМУ краю поля рисовки — менять здесь (px) */
+    right: 16px !important;          /* отступ от правого края — менять здесь (px) */
+    left: auto !important;
+    z-index: 9999 !important;        /* поверх всего */
+    display: flex !important;
+    flex-direction: row !important;  /* все кнопки в одну горизонтальную строку */
+    flex-wrap: nowrap;               /* переносов нет */
+    align-items: center;             /* выравнивание кнопок по центру по вертикали */
+    justify-content: flex-end;       /* прижатие к правому краю */
+    gap: 24px;                       /* расстояние МЕЖДУ ГРУППАМИ кнопок — менять здесь (px) */
+    pointer-events: none;            /* клики — на сами кнопки */
+}
+.tool-btn {
+    pointer-events: auto !important; /* Возвращаем кликабельность самой кнопке */
+    width: 46px; height: 46px; border-radius: 12px;
+    border: 1px solid rgba(93,107,115,0.45);
+    background: linear-gradient(158deg, #fbf8f2 0%, #f0e9dd 46%, #e3ddd2 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 4px 12px rgba(30,41,45,0.15) !important;
+    display: flex !important; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0; outline: none;
+    opacity: 1 !important; visibility: visible !important;
+}
+/* Стиль активной кнопки (когда включен режим рисования) */
+.tool-btn.active {
+    border-color: rgba(15,118,110,0.85) !important;
+    background: linear-gradient(158deg, #f6fbfa 0%, #eaf4f1 45%, #dfe9e6 100%) !important;
+    box-shadow: inset 0 0 0 1px rgba(15,118,110,0.25), 0 6px 18px rgba(15,118,110,0.28) !important;
+}
+
+/* ===== СТРОКА «ВЫРАБОТКА / ГОР.» (над плашками, в поле рисовки) ===== */
+
+/* Размеры/жирность текста строки — меняй ТОЛЬКО здесь (переменные) */
+:root {
+    --exc-label-size: 1.6rem;   /* размер текста подписей «Гор.» / «Выработка» / «ПК» — менять здесь */
+    --exc-label-weight: 700;    /* жирность подписей — менять здесь */
+    --exc-input-size: 1.6rem;   /* размер вводимого текста — менять здесь */
+    --exc-input-weight: 400;    /* жирность вводимого текста — менять здесь */
+}
+
+.excavation-row {
+    display: flex; align-items: baseline; gap: 4px;
+    flex-wrap: wrap; /* РАЗРЕШАЕМ перенос: только чтобы .excavation-row2 ушёл на строку 2 */
+    white-space: nowrap; /* но текст внутри строк не переносится */
+    margin: 0 0 14px 0; /* отступ вниз до плашек */
+    padding: 0 2px;
+    pointer-events: auto; /* поля кликабельны (floating-panel — pointer-events:none) */
+}
+.excavation-label {
+    font-size: var(--exc-label-size); /* размер подписей — через переменную */
+    font-weight: var(--exc-label-weight); color: var(--text);
+    line-height: 1.1; flex: 0 0 auto;
+    background: transparent; /* без подложки */
+    text-shadow: none;       /* без ореолов */
+    align-self: flex-end;    /* иконка-подпись — по НИЗУ строки (а не по верху) — менять здесь */
+    display: inline-flex;    /* svg внутри — флекс-элемент, без inline-зазора снизу */
+    align-items: flex-end;   /* svg прижат к низу спана */
+    line-height: 0;          /* убрать «хвост» базовой линии под svg */
+}
+.excavation-input {
+    font-size: var(--exc-input-size); font-weight: var(--exc-input-weight); /* вводимый текст — через переменные */
+    color: var(--text); line-height: 1.1;
+    background: transparent; border: none; outline: none;
+    padding: 0; margin: 0; min-width: 0;
+    text-shadow: none; /* без ореолов */
+    overflow: hidden;         /* нужно для работы ellipsis на инпуте */
+    text-overflow: ellipsis;  /* обрезка конца текста многоточием при переполнении (видно, когда поле не в фокусе) */
+    white-space: nowrap;      /* текст в одну строку — иначе ellipsis не сработает */
+}
+/* «Выработка» — растягивается до конца поля рисовки (не фиксированная ширина) */
+.excavation-name { flex: 1 1 auto; min-width: 0; }
+.excavation-gor-label { margin-left: 12px; } /* отступ до «Гор.:» */
+
+/* ===== КНОПКА «ВЫРАБОТКА» — коричневатый фон (отличается от остальных) ===== */
+.tool-btn#btn-excavation {
+    background: linear-gradient(158deg, #f3e6d8 0%, #e6d2bd 50%, #d9c1a7 100%) !important;
+    border-color: rgba(120,90,60,.5) !important;
+}
+.tool-btn#btn-excavation.active {
+    background: linear-gradient(158deg, #f7eee3 0%, #ecd9c5 50%, #e0c9b1 100%) !important;
+    border-color: rgba(120,90,60,.85) !important;
+    box-shadow: inset 0 0 0 1px rgba(120,90,60,.25), 0 6px 18px rgba(120,90,60,.25) !important;
+}
+
+/* ===== КНОПКА «ОРИЕНТИРОВКА» — оформление как у «Выработка» (коричневатый фон) ===== */
+.tool-btn#btn-orientation {
+    background: linear-gradient(158deg, #f3e6d8 0%, #e6d2bd 50%, #d9c1a7 100%) !important;
+    border-color: rgba(120,90,60,.5) !important;
+}
+.tool-btn#btn-orientation.active {
+    background: linear-gradient(158deg, #f7eee3 0%, #ecd9c5 50%, #e0c9b1 100%) !important;
+    border-color: rgba(120,90,60,.85) !important;
+    box-shadow: inset 0 0 0 1px rgba(120,90,60,.25), 0 6px 18px rgba(120,90,60,.25) !important;
+}
+.tool-group {
+    display: flex; flex-direction: row; /* кнопки внутри группы — в ряд */
+    align-items: center;
+    gap: 8px;                          /* расстояние МЕЖДУ КНОПКАМИ внутри группы — менять здесь (px) */
+    pointer-events: none;
+}
+.tool-group .tool-btn { pointer-events: auto; }
+
+/* ===== Кнопки «Отмена» и «Обновить» — светло-зелёный фон (по насыщенности как «Выработка») ===== */
+.tool-btn#btn-contour-undo,
+.tool-btn#btn-reset-all {
+    background: linear-gradient(158deg, #eaf3ea 30%, #d9e8d6 50%, #c9ddc4 100%) !important;
+    border-color: rgba(70,110,60,.45) !important;
+}
+.tool-btn#btn-contour-undo.active,
+.tool-btn#btn-reset-all.active {
+    background: linear-gradient(158deg, #f0f7ef 30%, #e0ede0 50%, #d2e4ce 100%) !important;
+    border-color: rgba(70,110,60,.8) !important;
+    box-shadow: inset 0 0 0 1px rgba(70,110,60,.2), 0 6px 18px rgba(70,110,60,.22) !important;
+}
+
+/* ===== Все функциональные кнопки: «подпрыгивание» + затенение при наведении ===== */
+.tool-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 2px rgba(70,110,60,.25), 0 8px 22px rgba(30,41,45,.28) !important;
+    transition: transform .16s ease, box-shadow .2s ease;
+}
+.tool-btn:active { transform: translateY(0) scale(.985); }
+
+/* Вторая строка «ПК» — отдельная строка внутри #excavation-row */
+.excavation-row { flex-wrap: wrap; } /* разрешаем перенос ТОЛЬКО для .excavation-row2 */
+.excavation-row2 {
+    flex: 0 0 100%;              /* вторая строка — во всю ширину родителя */
+    display: flex; align-items: flex-end; gap: 8px; /* иконка ПК — по низу строки */
+    flex-wrap: nowrap; white-space: nowrap;
+}
+
+/* ===== Ширины полей строки «Выработка / Гор. / ПК» — в px (менять здесь) ===== */
+.excavation-gor {
+    flex: 0 0 auto; width: 150px; /* ширина поля «Гор.» — менять здесь (px) */
+}
+.excavation-name {
+    flex: 1 1 auto; min-width: 0; /* «Выработка» — растягивается до конца поля рисовки */
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; /* многоточие при переполнении */
+}
+.excavation-pk {
+    flex: 1 1 auto; min-width: 0; /* «ПК» — растягивается до конца поля рисовки */
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; /* многоточие при переполнении */
+}
