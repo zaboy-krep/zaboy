@@ -20,6 +20,35 @@
         <div id="warnings-container" class="warnings"></div>
 
         <div class="drawing-area">
+            <!-- Кнопки видов (сечение/разрез) — внизу слева поля рисовки, над подписью -->
+            <div class="view-switcher">
+                <button id="btn-view-section" class="view-btn active" data-view="section" title="Поперечное сечение">
+                    <svg width="58" height="58" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M 7 26 V 16 A 9 9 0 0 1 25 16 V 26 Z" fill="#ffffff" stroke="none" />
+                        <path d="M 7 26 V 16 A 9 9 0 0 1 25 16 V 26" />
+                        <line x1="7" y1="26" x2="25" y2="26" />
+                        <line x1="9" y1="12" x2="7" y2="7" />
+                        <line x1="13" y1="8.2" x2="12" y2="4" />
+                        <line x1="19" y1="8.2" x2="20" y2="4" />
+                        <line x1="23" y1="12" x2="25" y2="7" />
+                    </svg>
+                </button>
+
+                <button id="btn-view-longitudinal" class="view-btn" data-view="long" title="Продольный разрез">
+                    <svg width="48" height="48" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M 4 8 L 28 8 L 28 26 L 4 26 Z" fill="#ffffff" stroke="none" />
+                        <line x1="4" y1="8" x2="28" y2="8" />
+                        <line x1="4" y1="26" x2="28" y2="26" />
+                        <line class="face-line" x1="28" y1="8" x2="28" y2="26" />
+                        <line x1="7" y1="8" x2="7" y2="4" />
+                        <line x1="13" y1="8" x2="13" y2="4" />
+                        <line x1="19" y1="8" x2="19" y2="4" />
+                        <line x1="25" y1="8" x2="25" y2="4" />
+                    </svg>
+                </button>
+            </div>
+            <!-- Контейнер полей ввода кнопки «Ориентировка» (наполняется из app.js) -->
+            <div id="orientation-fields" class="orientation-fields"></div>
             <svg id="svg-canvas" xmlns="http://www.w3.org/2000/svg"></svg>
 
             <div class="floating-panel">
@@ -30,14 +59,14 @@
                     <span class="excavation-label" title="Гор.">
                         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round">
                             <!-- Горизонтальная линия привязки -->
-                            <line x1="3" y1="16" x2="14" y2="16"/>
-                            <!-- Вертикальная выносная линия -->
-                            <line x1="14" y1="16" x2="14" y2="9"/>
-                            <!-- Засечка-стрелка (заполненная) -->
-                            <polygon points="14,16 11,13 17,13" fill="currentColor"/>
+                            <line x1="3" y1="16" x2="17" y2="16"/>
+                            <!-- Вертикальная выносная линия (удлинена вверх и сдвинута влево по горизонтали) -->
+                            <line x1="12" y1="16" x2="12" y2="3"/>
+                            <!-- Засечка-стрелка (заполненная, сдвинута вместе с вертикалью) -->
+                            <polygon points="12,16 9,13 15,13" fill="currentColor"/>
                         </svg>
                     </span>
-                    <input id="inp-excavation-gor" class="excavation-input excavation-gor" type="text" placeholder="" autocomplete="off" maxlength="12">
+                    <input id="inp-excavation-gor" class="excavation-input excavation-gor" type="text" placeholder="гор." autocomplete="off" maxlength="12">
 
                     <!-- «Выработка» — иконка-подпись «Наименование» (бирка с линиями) -->
                     <span class="excavation-label" title="Выработка">
@@ -47,18 +76,17 @@
                             <line x1="8" y1="14" x2="13" y2="14"/>
                         </svg>
                     </span>
-                    <input id="inp-excavation-name" class="excavation-input excavation-name" type="text" placeholder="" autocomplete="off" maxlength="40">
+                    <input id="inp-excavation-name" class="excavation-input excavation-name" type="text" placeholder="Наименование выработки" autocomplete="off" maxlength="40">
 
                     <!-- Вторая строка: ПК — иконка-подпись «Привязка» (геодезический маркер) -->
                     <div class="excavation-row2">
                         <span class="excavation-label" title="ПК">
-                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+                                                        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
                                 <circle cx="12" cy="9" r="2.5"/>
-                                <ellipse cx="12" cy="20" rx="7" ry="2"/>
                             </svg>
                         </span>
-                        <input id="inp-excavation-pk" class="excavation-input excavation-pk" type="text" placeholder="" autocomplete="off" maxlength="60">
+                        <input id="inp-excavation-pk" class="excavation-input excavation-pk" type="text" placeholder="Привязка выработки" autocomplete="off" maxlength="60">
                     </div>
                 </div>
                 <div id="tables-row">
@@ -75,34 +103,6 @@
                             </div>
                         </div>
 
-                        <div class="view-switcher">
-                            <button id="btn-view-section" class="view-btn active" data-view="section" title="Поперечное сечение">
-                                <!-- Иконка сечения (с анкерами) -->
-                                <svg width="58" height="58" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M 7 26 V 16 A 9 9 0 0 1 25 16 V 26 Z" fill="#ffffff" stroke="none" />
-                                    <path d="M 7 26 V 16 A 9 9 0 0 1 25 16 V 26" />
-                                    <line x1="7" y1="26" x2="25" y2="26" />
-                                    <line x1="9" y1="12" x2="7" y2="7" />
-                                    <line x1="13" y1="8.2" x2="12" y2="4" />
-                                    <line x1="19" y1="8.2" x2="20" y2="4" />
-                                    <line x1="23" y1="12" x2="25" y2="7" />
-                                </svg>
-                            </button>
-
-                            <button id="btn-view-longitudinal" class="view-btn" data-view="long" title="Продольный разрез">
-                                <!-- Иконка разреза (с анкерами и обрывом слева) -->
-                                <svg width="48" height="48" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M 4 8 L 28 8 L 28 26 L 4 26 Z" fill="#ffffff" stroke="none" />
-                                    <line x1="4" y1="8" x2="28" y2="8" />
-                                    <line x1="4" y1="26" x2="28" y2="26" />
-                                    <line x1="28" y1="8" x2="28" y2="26" />
-                                    <line x1="7" y1="8" x2="7" y2="4" />
-                                    <line x1="13" y1="8" x2="13" y2="4" />
-                                    <line x1="19" y1="8" x2="19" y2="4" />
-                                    <line x1="25" y1="8" x2="25" y2="4" />
-                                </svg>
-                            </button>
-                        </div>
                     </div>
 
                     <div id="support-col">
@@ -127,19 +127,8 @@
             <!-- === ПАНЕЛЬ ИНСТРУМЕНТОВ: один ряд, внизу поля рисовки, по правому краю === -->
             <div class="tool-panel">
                 <!-- Группа 1: «Выработка» + «Ориентировка» -->
+                <!-- Группа 1: только «Ориентировка» -->
                 <div class="tool-group tool-group-excavation">
-                    <button class="tool-btn" id="btn-excavation" title="Выработка (название / горизонт)">
-                        <!-- Иконка: «чеклист» — скруглённый прямоугольник + три галочки + три линии -->
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="3.5" y="3.5" width="17" height="17" rx="2.5"></rect>
-                            <polyline points="6.5 8.5 8 10 10.5 7.5"></polyline>
-                            <polyline points="6.5 12.5 8 14 10.5 11.5"></polyline>
-                            <polyline points="6.5 16.5 8 18 10.5 15.5"></polyline>
-                            <line x1="12.5" y1="9" x2="17" y2="9"></line>
-                            <line x1="12.5" y1="13" x2="17" y2="13"></line>
-                            <line x1="12.5" y1="17" x2="17" y2="17"></line>
-                        </svg>
-                    </button>
                     <button class="tool-btn" id="btn-orientation" title="Ориентировка (азимут / компас)">
                         <!-- Иконка: «Ориентировка» — компас со стрелкой N -->
                         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
@@ -184,6 +173,17 @@
                             <line x1="20" y1="2" x2="20" y2="20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
                         </svg>
                     </button>
+                    <!-- Размер (размерная линия по контуру) — после Текста -->
+                    <button class="tool-btn" id="btn-dim-toggle" title="Размер (по контуру, в метрах)">
+                        <!-- Иконка: горизонтальная размерная линия с двумя засечками и стрелками -->
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="4" y1="12" x2="20" y2="12"/>
+                            <line x1="4" y1="8" x2="4" y2="16"/>
+                            <line x1="20" y1="8" x2="20" y2="16"/>
+                            <polygon points="4,12 7,10.5 7,13.5" fill="currentColor" stroke="none"/>
+                            <polygon points="20,12 17,10.5 17,13.5" fill="currentColor" stroke="none"/>
+                        </svg>
+                    </button>
                 </div>
 
                 <!-- Группа 3: Отмена и Обновить -->
@@ -198,6 +198,16 @@
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M 4 12 A 8 8 0 1 1 6.5 18.2"></path>
                             <polyline points="4 6 4 12 10 12"></polyline>
+                        </svg>
+                    </button>
+                </div>
+                <!-- Группа 4: Копировать -->
+                <div class="tool-group tool-group-copy">
+                    <button class="tool-btn" id="btn-copy-drawing" title="Копировать (в буфер обмена)">
+                        <!-- Иконка: два листа (как «копия» в Windows) -->
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="9" y="9" width="12" height="14" rx="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
                         </svg>
                     </button>
                 </div>
@@ -352,7 +362,8 @@
 
     </div>
 </div>
-
+<!-- html2canvas — для копирования поля рисовки (PNG). Локальный файл рядом с app.js -->
+<script src="html2canvas.min.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -35,7 +35,7 @@ const H_TEXT_DX_PX = 10;       // отступ текста высоты вле�
    Бока, почва, линейка и текст стоят НАМЕРТВО при любом B и H.
    Меняется только масштаб (цена деления линейки ширины). */
 const NB_SIDE_PX = 210;        // от боков выработки до границ поля, px — МЕНЯТЬ ЗДЕСЬ
-const NB_BOT_TEXT_PX = 70;     // от низа поля до текста ширины, px — МЕНЯТЬ ЗДЕСЬ
+const NB_BOT_TEXT_PX = 90;     // от низа поля до текста ширины, px — МЕНЯТЬ ЗДЕСЬ
 const NB_TEXT_RAIL_PX = 20;    // от текста ширины вверх до линейки, px — МЕНЯТЬ ЗДЕСЬ
 const NB_RAIL_GROUND_PX = 70;  // от линейки вверх до почвы выработки, px — МЕНЯТЬ ЗДЕСЬ
 const NB_TOP_BTN_PX = 40;      // минимум от кровли до низа кнопок, px — МЕНЯТЬ ЗДЕСЬ
@@ -48,8 +48,8 @@ const NB_H_MIN_PX = 34;        // линейка высоты: минимум о
    и прижимается ВПРАВО; почва/линейка/текст — на фиксированных px от низа. */
 const SB_LEFT_PX = 90;         // левое поле под линейку высоты и её текст, px — МЕНЯТЬ ЗДЕСЬ
 const SB_RIGHT_PX = 60;        // от правого края поля до крайнего тела анкера, px — МЕНЯТЬ ЗДЕСЬ
-const SB_TOP_PX = 40;          // от низа табличек/кнопок до верхнего тела анкера, px — МЕНЯТЬ ЗДЕСЬ
-const SB_BOT_TEXT_PX = 70;     // от низа поля до текста ширины, px — МЕНЯТЬ ЗДЕСЬ
+const SB_TOP_PX = 10;          // от низа табличек/кнопок до верхнего тела анкера, px — МЕНЯТЬ ЗДЕСЬ
+const SB_BOT_TEXT_PX = 90;     // от низа поля до текста ширины, px — МЕНЯТЬ ЗДЕСЬ
 const SB_TEXT_RAIL_PX = 20;    // от текста ширины вверх до линейки, px — МЕНЯТЬ ЗДЕСЬ
 const SB_RAIL_GROUND_PX = 50;  // от линейки вверх до почвы выработки, px — МЕНЯТЬ ЗДЕСЬ
 const SB_H_RAIL_PX = 55;       // линейка высоты: расстояние от левого края поля, px — МЕНЯТЬ ЗДЕСЬ
@@ -469,7 +469,11 @@ export function drawSVG(res) {
         minX = 0; maxY = by1;
         offsetX = W - SB_RIGHT_PX - bx1 * scale;   // прижим вправо
         offsetY = floorY - by1 * scale;            // почва на фиксированной px-позиции
-        xH = SB_H_RAIL_PX;
+                // Линейка высоты — на расстоянии SB_H_RAIL_PX от ЛЕВОГО края контента
+                // (контент = выработка + тела анкеров; bx0 — левая граница контента в метрах).
+                // Раньше xH был жёстко у края поля; теперь — привязан к анкерам/боку.
+                const contentLeftPx = offsetX + (bx0 - minX) * scale;   // экранный X левой границы контента
+                xH = Math.max(SB_H_RAIL_PX, contentLeftPx - SB_H_RAIL_PX);
 
     } else {
         /* --- 1.4 РАЗРЕЗ: забой прижат вправо, длина тянется влево --- */
@@ -660,6 +664,13 @@ export function drawSVG(res) {
         }
         svgHTML += `<text x="${X(0)}" y="${textY}" font-family="sans-serif" font-size="${DIM_FONT_PX}" fill="${DIM_COLOR}" text-anchor="middle" ${halo}>${fmt(state.B, 3)} м</text>`;
 
+        /* Геометрия линейки ширины для полей «Ориентировка» (читает app.js) */
+        window.__orientationGeom = {
+            leftX:  X(-hw),   // px-координата левого конца линейки ширины
+            rightX: X(hw),    // px-координата правого конца линейки ширины
+            railY:  railY     // px-координата самой линейки
+        };
+
         /* ЛИНЕЙКА ВЫСОТЫ — на фиксированной px-позиции xH */
         svgHTML += `<line x1="${xH}" y1="${Y(0)}" x2="${xH}" y2="${Y(Hexc)}" stroke="${TICK_COLOR}" stroke-width="${TICK_W_PX}"/>`;
         svgHTML += `<line x1="${xH - TICK_END_PX}" y1="${Y(0)}" x2="${xH + TICK_END_PX}" y2="${Y(0)}" stroke="${TICK_COLOR}" stroke-width="${TICK_W_PX}"/>`;
@@ -786,15 +797,6 @@ export function drawSVG(res) {
                             }
                         }
 
-                        /* ===== ЛИНИЯ НАБРЫЗГА =====
-                           • есть контур «Разреза» (hasLongContours) → линию НЕ рисуем совсем;
-                           • контура нет → горизонтальная линия по кровле (как раньше). */
-                        if (shotOn && !hasLongContours) {
-                            const t_px_shot = px(readShotThickness_m(res));
-                            const visualOffset = Math.min(t_px_shot, LG_SHOT_LINE_OFFSET_PX);
-                            svgHTML += `<line x1="${x0}" y1="${yTop + visualOffset}" x2="${X(shotXMax_m)}" y2="${yTop + visualOffset}" stroke="${LG_SHOT_LINE_COLOR}" stroke-width="${LG_SHOT_LINE_W_PX}" opacity="0.9"/>`;
-                        }
-
         /* ===== РЯДЫ АНКЕРОВ ===== */
         let rowsAll = [];
         if (hasBolts && state.boltStep > 0) {
@@ -869,9 +871,22 @@ export function drawSVG(res) {
             svgHTML += `<line x1="${x0}" y1="${yBot}" x2="${xL}" y2="${yBot}" stroke="${CONTOUR_COLOR}" stroke-width="${CONTOUR_W_PX}"/>`;
         }
 
-        /* ===== ШТРИХОВКА И ЛИНИЯ ЗАБОЯ ===== */
-        svgHTML += `<rect x="${xL}" y="${yTop}" width="${X(L + LG_FACE_ROCK_M) - xL}" height="${voidH}" fill="url(#face-hatch)"/>`;
-        svgHTML += `<line x1="${xL}" y1="${yTop}" x2="${xL}" y2="${yBot}" stroke="${LG_FACE_COL}" stroke-width="${LG_FACE_W_PX}"/>`;
+                /* ===== ШТРИХОВКА И ЛИНИЯ ЗАБОЯ =====
+                   Если state.longNoFace (повторный клик по «Разрез») — штриховку и линию забоя НЕ рисуем.
+                   Геометрию для «Ориентировки» сохраняем всегда (поле над забоем остаётся привязанным). */
+                const noFace = !!state.longNoFace;
+                if (!noFace) {
+                    svgHTML += `<rect x="${xL}" y="${yTop}" width="${X(L + LG_FACE_ROCK_M) - xL}" height="${voidH}" fill="url(#face-hatch)"/>`;
+                    svgHTML += `<line x1="${xL}" y1="${yTop}" x2="${xL}" y2="${yBot}" stroke="${LG_FACE_COL}" stroke-width="${LG_FACE_W_PX}"/>`;
+                }
+
+        /* Геометрия штриховки забоя для поля «Ориентировка» в «Разрезе» (читает app.js) */
+        window.__orientationGeomLong = {
+            faceLeftX:  xL,                              // px: левая граница штриховки забоя
+            faceRightX: X(L + LG_FACE_ROCK_M),           // px: правая граница штриховки забоя
+            faceTopY:   yTop,                            // px: верх штриховки забоя
+            faceCenterX: (xL + X(L + LG_FACE_ROCK_M)) / 2 // px: центр по X — над ним ставим поле
+        };
 
         /* ===== АНКЕРЫ: ШТЫРИ (rows) + ШАЙБЫ (rowsAll) ===== */
         if (hasBolts && rows.length) {
@@ -982,8 +997,13 @@ export function drawSVG(res) {
                         }
         }
 
-        /* ===== РАЗМЕРЫ ОТСТАВАНИЙ КРЕПИ (ПОД ПОЧВОЙ, СПРАВА) ===== */
-        const hasAnySupport = state.hasBolts || state.hasFrame || state.hasMesh || state.hasShot;
+                        /* ===== РАЗМЕРЫ ОТСТАВАНИЙ КРЕПИ (ПОД ПОЧВОЙ, СПРАВА) =====
+                           Если есть ручные контуры (в СЕЧЕНИИ или в РАЗРЕЗЕ) — тексты отставаний НЕ рисуем
+                           (возвращаются только после «Обновить»). */
+                        const hasAnyContoursLag =
+                            (Array.isArray(state.mergedContoursSection) && state.mergedContoursSection.length > 0) ||
+                            (Array.isArray(state.mergedContoursLong) && state.mergedContoursLong.length > 0);
+                        const hasAnySupport = !hasAnyContoursLag && (state.hasBolts || state.hasFrame || state.hasMesh || state.hasShot);
         if (hasAnySupport) {
             const LAG_VYVODKA_X = xL;
             const LAG_LINE_LEN = 140;
@@ -1069,4 +1089,6 @@ export function drawSVG(res) {
                 state.lastLongL   = (mode === 'long') ? LONG_L : 0;
 
         svg.innerHTML = sanitizeSVG(svgHTML);
+            /* Сообщаем подписчикам, что чертёж перерисован (нужно для полей «Ориентировка») */
+            document.dispatchEvent(new CustomEvent('draw:rendered'));
 }

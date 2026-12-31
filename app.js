@@ -4,6 +4,8 @@ import { drawSVG } from './draw.js';
 import { initContourTool, toggleContourMode, renderFinalOverlay, resetDraftOnModeChange, undoLastContour, deactivateContourMode } from './contour-tool.js';
 import { initTextTool, toggleTextMode, renderTextsOverlay, undoLastText, deactivateTextMode } from './text-tool.js';
 import { initAnchorTool, toggleAnchorMode, renderAnchorsOverlay, undoLastAnchor, deactivateAnchorMode } from './anchor-tool.js';
+import { initDimTool, toggleDimMode, deactivateDimMode, isDimModeActive, undoLastDim } from './dim-tool.js';
+import { initCopyTool } from './copy-tool.js';
 
 /* ============================================================================
    СТАРТОВЫЕ ЗНАЧЕНИЯ ПО УМОЛЧАНИЮ (ставятся при каждом открытии программы)
@@ -226,10 +228,14 @@ function renderParamsTable(res) {
         if (state.boltScheme === 'walls' && typeof res.factDistFloor === 'number' && res.factDistFloor !== null) {
             html += `<tr><td>От почвы до нижнего анкера (факт)</td><td>${fmt(Math.round(res.factDistFloor * 10) / 10, 1)} м</td></tr>`;
         }
-    } else {
-        // НЕТ КРЕПИ: пишем заглушку
-       html += `<tr><td colspan="2" style="text-align:center; color:var(--text-muted); font-weight:400;">Выработка без крепления</td></tr>`;
-    }
+        } else {
+            // НЕТ КРЕПИ: заглушку «Выработка без крепления» показываем,
+            // только если нет ни набрызгбетона, ни сетки, ни армокаркаса.
+            // Если активен набрызгбетон (или другой вид крепи) — строку не выводим.
+            if (!state.hasShot && !state.hasMesh && !state.hasFrame) {
+                html += `<tr><td colspan="2" style="text-align:left; color:var(--text-muted); font-weight:400;">Выработка без крепления</td></tr>`;
+            }
+        }
 
     // Добавляем набрызгбетон, если он включен (даже без анкеров)
     if (state.hasShot) {
@@ -314,13 +320,62 @@ function applyViewMode(res) {
         row.style.display = vis ? '' : 'none';
     });
 
-    /* таблички над чертежом */
-    const params = $('params-table'), mats = $('mats-mini'), lag = $('lag-table'), col = $('support-col');
-    params.style.display = (!long && $('params-tbody').children.length) ? '' : 'none';
-    // «Расход материалов на 1 п.м.» — не показываем, если есть ручные контуры «Сечения»
-    // (контур — уникальный случай: анкеры/материалы по нему пересчитываются вручную).
-    const hasSectionContours = Array.isArray(state.mergedContoursSection) && state.mergedContoursSection.length > 0;
-    mats.style.display = (!long && !hasSectionContours && state.calcMaterials && $('mats-tbody').children.length) ? '' : 'none';
+      /* таблички над чертежом */
+      const params = $('params-table'), mats = $('mats-mini'), lag = $('lag-table'), col = $('support-col');
+
+      // Есть ли нарисованные ручные контуры (в сечении ИЛИ в разрезе)?
+      // Если да — таблицы скрываются ВЕЗДЕ (и в сечении, и в разрезе),
+      // карточка «Отставание крепи» блокируется. Возвращаются только после «Обновить».
+      const hasContours =
+          (Array.isArray(state.mergedContoursSection) && state.mergedContoursSection.length > 0) ||
+          (Array.isArray(state.mergedContoursLong) && state.mergedContoursLong.length > 0);
+
+      if (hasContours) {
+          // Скрыть все таблицы и колонку
+          params.style.display = 'none';
+          mats.style.display = 'none';
+          lag.style.display = 'none';
+          col.style.display = 'none';
+      } else {
+          // Обычная логика показа таблиц
+          params.style.display = (!long && $('params-tbody').children.length) ? '' : 'none';
+          mats.style.display = (!long && state.calcMaterials && $('mats-tbody').children.length) ? '' : 'none';
+          // lag показывается только в разрезе (ниже, в ветке long) — тут не трогаем
+      }
+
+             // Карточка «Отставание крепи» при контурах НЕ блокируется —
+             // значения можно менять (рисовка пересчитывается),
+             // но тексты отставаний в разрезе не выводятся (см. draw.js).
+             const lagCard = $('card-lag');
+             if (lagCard) {
+                 // на случай, если ранее была заблокирована — снять блокировку
+                 lagCard.classList.remove('locked');
+                 lagCard.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = false; });
+             }
+
+          // Карточка «Рассчитать материалы» (#card-materials) при наличии контуров:
+          //   • галочка #chk-materials снимается (state.calcMaterials = false);
+          //   • блок материалов (#materials-block) пустеет;
+          //   • карточка блокируется (серая, неактивная).
+          // Возвращается после «Обновить» (сброс контуров).
+          const matCard = $('card-materials');
+          const matChk = $('chk-materials');
+          if (matCard && matChk) {
+              if (hasContours) {
+                  // обнулить
+                  if (state.calcMaterials) state.calcMaterials = false;
+                  matChk.checked = false;
+                  const matBlock = $('materials-block');
+                  if (matBlock) matBlock.style.display = 'none';
+                  // заблокировать
+                  matCard.classList.add('locked');
+                  matCard.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = true; });
+              } else {
+                  // разблокировать (галочку и блок не трогаем — пользователь сам решит)
+                  matCard.classList.remove('locked');
+                  matCard.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = false; });
+              }
+          }
 
     if (long) {
         const rows = [];
@@ -338,16 +393,17 @@ function applyViewMode(res) {
             if (state.hasShot) rows.push(['Набрызгбетон (торкретбетон)', 'не более 30 м']);
             if (!rows.length) rows.push(['Выработка без крепления', '—']);
         }
-        $('lag-tbody').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
-        lag.style.display = '';
-        fixLagTableWidth(lag);
+               $('lag-tbody').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+               lag.style.display = hasContours ? 'none' : '';   // при контурах — скрыта
+               fixLagTableWidth(lag);
     } else {
         lag.style.display = 'none';
         lag.style.width = lag.style.minWidth = lag.style.maxWidth = '';
     }
 
-    const anyTable = [params, mats, lag].some(t => t && t.style.display !== 'none');
-    col.style.display = anyTable ? 'flex' : 'none';
+        // Колонка таблиц видна, только если есть хоть одна видимая таблица И нет контуров
+        const anyTable = [params, mats, lag].some(t => t && t.style.display !== 'none');
+        col.style.display = (anyTable && !hasContours) ? 'flex' : 'none';
 }
 
 /* ===== ПРЕДУПРЕЖДЕНИЯ ===== */
@@ -570,7 +626,6 @@ function handleChange() {
 
         if (state.calcMaterials) renderTable(res);
     if (state.calcMaterials) renderTable(res);
-    syncSwitcherWidth();
 }
 
 /* ===== ИНИЦИАЛИЗАЦИЯ ===== */
@@ -619,43 +674,65 @@ $('chk-lag').addEventListener('change', function () {
     handleChange();
 });
 
+// ===== Строка «Выработка / Гор. / ПК»: в «Сечении» видна ВСЕГДА, в «Разрезе» скрыта ВСЕГДА =====
+function syncExcavationRow() {
+    const row = document.getElementById('excavation-row');
+    if (!row) return;
+    // Если режим ещё не задан (state.viewMode пуст) — считаем «Сечение» по умолчанию,
+    // чтобы строка не пропадала на старте.
+    const isSection = (state.viewMode !== 'longitudinal');
+    row.style.display = isSection ? 'flex' : 'none';
+    const area = document.querySelector('.drawing-area');
+    if (area) area.classList.toggle('excavation-open', isSection);
+}
+// Вызываем после того, как DOM и state готовы (на следующем кадре), а не в момент скрипта
+requestAnimationFrame(() => syncExcavationRow());
+
 /* кнопки видов — одно привязывание */
 (function initViewSwitcher() {
+
     const btns = Array.from(document.querySelectorAll('.view-switcher .view-btn'));
     btns.forEach((b, i) => {
                 b.addEventListener('click', () => {
-                    btns.forEach((x, j) => x.classList.toggle('active', j === i));
-                    state.viewMode = b.dataset.view === 'long' ? 'longitudinal' : 'section';
+                    const isLongBtn = (b.dataset.view === 'long');
+                    const wasActive = b.classList.contains('active');
+
+                                            // Повторный клик по УЖЕ активной кнопке «Разрез» — переключаем «с забоем / без забоя»
+                                            if (isLongBtn && wasActive) {
+                                                state.longNoFace = !state.longNoFace;
+                                                // Иконка подсказывает РЕЗУЛЬТАТ следующего нажатия:
+                                                //   рисовка С забоем (longNoFace=false) → иконка БЕЗ забоя (класс no-face)
+                                                //   рисовка БЕЗ забоя (longNoFace=true) → иконка С забоем (без класса)
+                                                b.classList.toggle('no-face', !state.longNoFace);
+                                                handleChange();
+                                                return;
+                                            }
+
+                                           btns.forEach((x, j) => x.classList.toggle('active', j === i));
+                                           state.viewMode = isLongBtn ? 'longitudinal' : 'section';
+                                                       // Иконка «Разрез» подсказывает результат следующего нажатия (инверсно текущему состоянию):
+                                                       //   longNoFace=false (сейчас с забоем) → иконка без забоя (no-face)
+                                                       //   longNoFace=true  (сейчас без забоя) → иконка с забоем
+                                                       const longBtn = document.getElementById('btn-view-longitudinal');
+                                                       if (longBtn) longBtn.classList.toggle('no-face', !state.longNoFace);
+                               // Флаг «без забоя» (state.longNoFace) НЕ сбрасываем при смене режима —
+                               // состояние «без забоя» сохраняется и восстанавливается при возврате на «Разрез».
+                               // Переключается он только повторным кликом по активной кнопке «Разрез».
+
                     resetDraftOnModeChange();   // сбросить незавершённый черновик при смене режима
-                                                                                // Строка «Выработка / Гор.» — показывается ТОЛЬКО если активна кнопка «Выработка».
-                                                                                // При смене вида её состояние не меняем (не принуждаем к flex).
-                                                                                const exRow = document.getElementById('excavation-row');
-                                                                                const exBtn = document.getElementById('btn-excavation');
-                                                                                const exOn = exBtn && exBtn.classList.contains('active'); // включена ли кнопка «Выработка»
-                                                                                if (exRow) {
-                                                                                    // В «Разрезе» строка всегда скрыта; в «Сечении» — видна только если кнопка активна
-                                                                                    exRow.style.display = (state.viewMode === 'section' && exOn) ? 'flex' : 'none';
-                                                                                }
-                                                                                // Класс excavation-open на поле рисовки — только когда строка реально видна
-                                                                                const area = document.querySelector('.drawing-area');
-                                                                                if (area) area.classList.toggle('excavation-open', state.viewMode === 'section' && exOn);
-                                        handleChange();
+                    // Строка «Выработка / Гор. / ПК»: в «Сечении» всегда видна, в «Разрезе» всегда скрыта
+                    syncExcavationRow();
+                    handleChange();
                 });
     });
 })();
 
-/* кнопки видов не шире плашки сечений */
-function syncSwitcherWidth() {
-    const sw = document.querySelector('.view-switcher'), sq = document.querySelector('.squares-floating');
-    if (!sw || !sq) return;
-    const w = sq.getBoundingClientRect().width;
-    if (w > 0) sw.style.width = w + 'px';
-}
-window.addEventListener('resize', handleChange);
-if (window.ResizeObserver) {
-    const sq = document.querySelector('.squares-floating');
-    if (sq) new ResizeObserver(syncSwitcherWidth).observe(sq);
-}
+// Перерисовка при resize с дебаунсом 120 мс — чтобы не дёргать drawSVG на каждый пиксель
+let __resizeTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(__resizeTimer);
+    __resizeTimer = setTimeout(() => { handleChange(); }, 120);
+});
 
 /* стартовые отставания: анкеры и сетка = шаг анкерования, набрызг 5 м */
 (function initLagDefaults() {
@@ -666,7 +743,7 @@ if (window.ResizeObserver) {
 })();
 
 handleChange();
-requestAnimationFrame(() => { syncSwitcherWidth(); handleChange(); });
+requestAnimationFrame(() => { handleChange(); });
 
 // ===== «РАССЧИТАТЬ МАТЕРИАЛЫ…» — ОТДЕЛЬНАЯ КАРТОЧКА =====
 // Переносим чекбокс и весь блок материалов (длина, ампулы, диаметры, большая
@@ -847,6 +924,8 @@ function resetAllDrawings() {
     state.manualTextsLong = [];
     state.manualAnchorsSection = [];
     state.manualAnchorsLong = [];
+        state.manualDimsSection = [];
+        state.manualDimsLong = [];
     state.unionPoly = null;
     state.unionLongPoly = null;
 
@@ -872,6 +951,7 @@ function resetAllDrawings() {
                             // Взаимоисключение: выключить другие режимы (анкер, текст)
                             deactivateAnchorMode();
                             deactivateTextMode();
+                            deactivateDimMode();
                             toggleContourMode();
 
                             // После переключения режима принудительно обновляем оверлей,
@@ -892,15 +972,30 @@ function resetAllDrawings() {
                                                                             // Взаимоисключение: выключить контур и анкер
                                                                             deactivateContourMode();
                                                                             deactivateAnchorMode();
+                                                                            deactivateDimMode();
                                                                             toggleTextMode();
                                                                         });
                                 }
-
+// ===== РАЗМЕР: кнопка и инициализация =====
+initDimTool();
+const btnDim = document.getElementById('btn-dim-toggle');
+if (btnDim) {
+    btnDim.addEventListener('click', () => {
+        // Взаимоисключение с другими инструментами
+        deactivateContourMode();
+        deactivateTextMode();
+        deactivateAnchorMode();
+        toggleDimMode();
+    });
+}
                                 // Кнопка «Отмена» — теперь отменяет и текст (если последний — текст), иначе контур.
                                 if (btnUndo) {
                                     btnUndo.addEventListener('click', () => {
+                                        // Порядок отмены: анкер → текст → размер → контур (что было последним — то и убираем)
                                         if (!undoLastAnchor()) {
-                                            if (!undoLastText()) undoLastContour();
+                                            if (!undoLastText()) {
+                                                if (!undoLastDim()) undoLastContour();
+                                            }
                                         }
                                     });
                                 }
@@ -912,20 +1007,131 @@ if (btnResetAll) {
         resetAllDrawings();
     });
 }
+// ===== Кнопка «Копировать» =====
+initCopyTool();
 
-// ===== Кнопка «Выработка» — показать/скрыть строку «Выработка / Гор.» =====
-const btnExcavation = document.getElementById('btn-excavation');
-if (btnExcavation) {
-    btnExcavation.addEventListener('click', () => {
-        const row = document.getElementById('excavation-row');
-        if (!row) return;
-        const show = (row.style.display === 'none' || !row.style.display);
-        row.style.display = show ? 'flex' : 'none';
-        btnExcavation.classList.toggle('active', show);
-        const area = document.querySelector('.drawing-area');
-        if (area) area.classList.toggle('excavation-open', show);
-    });
-}
+// ===== Кнопка «Ориентировка» — показать/скрыть поля ввода слева и справа от линейки ширины =====
+(function initOrientation() {
+    const btn = document.getElementById('btn-orientation');
+    if (!btn) return;
+
+    // Создаём инпуты ОДИН РАЗ и держим их постоянно в DOM — значения не теряются при смене режима.
+    // Управляем только видимостью (display) и позицией (left/top).
+    function ensureFields() {
+        const holder = document.getElementById('orientation-fields');
+        if (!holder) return null;
+
+        // Левое и правое поля (Сечение) — создаём один раз
+        let left = holder.querySelector('#orient-left');
+        let right = holder.querySelector('#orient-right');
+        if (!left) {
+            left = document.createElement('input');
+            left.className = 'orientation-input orient-left';
+            left.type = 'text';
+            left.maxLength = 6;
+            left.id = 'orient-left';
+            left.autocomplete = 'off';
+            holder.appendChild(left);
+        }
+        if (!right) {
+            right = document.createElement('input');
+            right.className = 'orientation-input orient-right';
+            right.type = 'text';
+            right.maxLength = 6;
+            right.id = 'orient-right';
+            right.autocomplete = 'off';
+            holder.appendChild(right);
+        }
+
+        // Поле для Разреза — создаём один раз
+        let long = holder.querySelector('#orient-long');
+        if (!long) {
+            long = document.createElement('input');
+            long.className = 'orientation-input orient-long';
+            long.type = 'text';
+            long.maxLength = 6;
+            long.id = 'orient-long';
+            long.autocomplete = 'off';
+            holder.appendChild(long);
+        }
+
+        return holder;
+    }
+
+    // Скрыть все поля (значения остаются в инпутах)
+    function clearFields() {
+        const holder = document.getElementById('orientation-fields');
+        if (!holder) return;
+        holder.querySelectorAll('.orientation-input').forEach(el => { el.style.display = 'none'; });
+    }
+
+            // Расставить поля: в «Сечении» — два у концов линейки ширины, в «Разрезе» — одно над штриховкой забоя
+            function placeFields() {
+                const holder = ensureFields();
+                if (!holder) return;
+
+                const left  = holder.querySelector('#orient-left');
+                const right = holder.querySelector('#orient-right');
+                const long  = holder.querySelector('#orient-long');
+
+                // --- Разрез: показываем только одно поле над штриховкой забоя ---
+                if (state.viewMode === 'longitudinal') {
+                    left.style.display  = 'none';
+                    right.style.display = 'none';
+                    long.style.display  = '';
+                    const gL = window.__orientationGeomLong;
+                    if (!gL) return;
+                    const Hh = 28;                       // высота поля (совпадает со style.css)
+                    const GAP = 10;                      // отступ над штриховкой, px
+                    const w = long.offsetWidth || 100;
+                    long.style.left = (gL.faceCenterX - w / 2) + 'px';
+                    long.style.top  = (gL.faceTopY - Hh - GAP) + 'px';
+                    return;
+                }
+
+                // --- Сечение: показываем два поля у концов линейки ширины ---
+                long.style.display = 'none';
+                left.style.display = '';
+                right.style.display = '';
+                const geom = window.__orientationGeom;
+                if (!geom) return;
+
+                const GAP = 10;                          // отступ поля от конца линейки, px
+                const H = 24;                            // высота поля, px (совпадает со style.css)
+
+                // Левое поле: его ПРАВЫЙ край на GAP левее leftX → left = leftX - GAP - ширина
+                const w = left.offsetWidth || 90;
+                left.style.left = Math.max(2, geom.leftX - GAP - w) + 'px';
+                left.style.top  = (geom.railY - H / 2) + 'px';
+
+                // Правое поле: его ЛЕВЫЙ край на GAP правее rightX
+                right.style.left = (geom.rightX + GAP) + 'px';
+                right.style.top  = (geom.railY - H / 2) + 'px';
+            }
+
+        // Клик по кнопке: переключить активное состояние и поля
+        btn.addEventListener('click', () => {
+            btn.classList.toggle('active');
+            const on = btn.classList.contains('active');
+            if (on) {
+                // Показываем поля в текущем режиме (section → два, longitudinal → одно)
+                requestAnimationFrame(placeFields);
+            } else {
+                clearFields();
+            }
+        });
+
+    // При любом изменении (перерисовка чертежа, смена вида и т.п.) — переставить поля,
+    // если кнопка активна и режим «Сечение». Иначе — скрыть.
+        // При перерисовке чертежа: переставить поля, если кнопка активна (и в сечении, и в разрезе)
+        document.addEventListener('draw:rendered', () => {
+            if (btn.classList.contains('active')) {
+                placeFields();
+            } else {
+                clearFields();
+            }
+        });
+})();
 
 // ===== АНКЕР: инициализация, кнопка, событие =====
 initAnchorTool();
@@ -935,6 +1141,7 @@ if (btnAnchor) {
         // Взаимоисключение: выключить контур и текст
         deactivateContourMode();
         deactivateTextMode();
+        deactivateDimMode();
         toggleAnchorMode();
     });
 }

@@ -161,8 +161,13 @@ select { cursor: pointer; }
 
 /* ---------- кнопки видов: порода, компактные иконки ---------- */
 .view-switcher {
-    display: flex; gap: var(--view-btn-gap); width: 0; min-width: 100%;
+    display: flex; gap: var(--view-btn-gap);
+    position: absolute;              /* поверх чертежа, относительно .drawing-area */
+    left: 14px;                      /* отступ от левого края — под подпись (CAPTION_X_PX) */
+    bottom: 34px;                    /* отступ от низа: над подписью (подобрать под CAPTION_DY_PX + кегль) */
+    width: auto; min-width: 0;       /* больше не растягивается на всю колонку */
     margin: 0; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none;
+    z-index: 40;                     /* поверх SVG, ниже панели инструментов (у неё 9999) */
 }
 .view-btn {
     --dip: 26deg;
@@ -189,7 +194,7 @@ select { cursor: pointer; }
     transition: filter .25s ease, opacity .25s ease;
 }
 .view-btn svg {
-    position: relative; z-index: 2; width: 46px; height: 46px; flex: 0 0 auto; display: block;
+    position: relative; z-index: 1; width: 36px; height: 36px; flex: 0 0 auto; display: block;
     filter: drop-shadow(0 1px 0 rgba(255,255,255,.95)) drop-shadow(0 0 3px rgba(255,255,255,.8));
 }
 .view-btn:hover { transform: translateY(-2px); border-color: rgba(15,118,110,.6); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 26px rgba(30,41,45,.24); }
@@ -211,7 +216,8 @@ select { cursor: pointer; }
     flex-direction: row;        /* три таблицы в один ряд (три колонки) — было column */
     align-items: flex-start;    /* выравнивание таблиц по верху */
     gap: 16px;                  /* расстояние МЕЖДУ таблицами-колонками — менять здесь (px) */
-    flex: 1 1 auto;             /* колонка таблиц занимает оставшееся место справа от #sec-col */
+        flex: 1 1 0;                /* колонка таблиц занимает оставшееся место и может сжиматься */
+        min-width: 0;               /* разрешить сжатие вложенных таблиц (иначе flex не даст им сжаться) */
     min-width: 0;               /* чтобы таблицы могли сжиматься, не вылезая за поле рисовки */
     max-width: 100%;
 }
@@ -226,8 +232,9 @@ select { cursor: pointer; }
     border-radius: 8px;         /* скругление углов — подставь своё значение, если было */
     padding: 8px 10px;          /* внутренние отступы, чтобы текст не лип к краю — менять здесь (px) */
     box-shadow: 0 1px 3px rgba(0,0,0,.08); /* лёгкая тень (если была) — можно убрать */
-       flex: 0 0 312px;            /* ТОЧНАЯ ширина каждой таблицы в ряду — менять здесь (px) */
-       max-width: 100%;            /* на узких экранах таблица не вылезет за поле */
+          flex: 0 1 312px;            /* базовая ширина 312px, но может СЖИМАТЬСЯ на узких экранах (0 1 вместо 0 0) */
+          min-width: 180px;           /* ниже этого таблица не сжимается — иначе текст не влезет */
+          max-width: 100%;
     min-width: 0;
 }
 
@@ -381,20 +388,15 @@ select { cursor: pointer; }
     text-overflow: ellipsis;  /* обрезка конца текста многоточием при переполнении (видно, когда поле не в фокусе) */
     white-space: nowrap;      /* текст в одну строку — иначе ellipsis не сработает */
 }
+/* Плейсхолдеры полей «Выработка / Гор. / ПК» — тонкий серый шрифт */
+.excavation-input::placeholder {
+    color: #8a8f98;          /* серый цвет подсказки — менять здесь */
+    font-weight: 300;        /* тонкий шрифт подсказки — менять здесь */
+    opacity: 1;              /* Firefox по умолчанию занижает opacity — фиксируем */
+}
 /* «Выработка» — растягивается до конца поля рисовки (не фиксированная ширина) */
 .excavation-name { flex: 1 1 auto; min-width: 0; }
 .excavation-gor-label { margin-left: 12px; } /* отступ до «Гор.:» */
-
-/* ===== КНОПКА «ВЫРАБОТКА» — коричневатый фон (отличается от остальных) ===== */
-.tool-btn#btn-excavation {
-    background: linear-gradient(158deg, #f3e6d8 0%, #e6d2bd 50%, #d9c1a7 100%) !important;
-    border-color: rgba(120,90,60,.5) !important;
-}
-.tool-btn#btn-excavation.active {
-    background: linear-gradient(158deg, #f7eee3 0%, #ecd9c5 50%, #e0c9b1 100%) !important;
-    border-color: rgba(120,90,60,.85) !important;
-    box-shadow: inset 0 0 0 1px rgba(120,90,60,.25), 0 6px 18px rgba(120,90,60,.25) !important;
-}
 
 /* ===== КНОПКА «ОРИЕНТИРОВКА» — оформление как у «Выработка» (коричневатый фон) ===== */
 .tool-btn#btn-orientation {
@@ -406,11 +408,47 @@ select { cursor: pointer; }
     border-color: rgba(120,90,60,.85) !important;
     box-shadow: inset 0 0 0 1px rgba(120,90,60,.25), 0 6px 18px rgba(120,90,60,.25) !important;
 }
+/* ===== Поля ввода кнопки «Ориентировка» (поверх чертежа) ===== */
+.orientation-fields {
+    position: absolute;        /* поверх чертежа — относительно .drawing-area */
+    inset: 0;                  /* растянуть на всё поле рисовки */
+    pointer-events: none;      /* сам контейнер клики не ловит */
+    z-index: 50;               /* поверх SVG, но ниже панели инструментов (у неё 9999) */
+}
+.orientation-input {
+    position: absolute;        /* координаты задаёт JS: left/top в px */
+    pointer-events: auto;      /* поля кликабельны */
+        width: 70px;              /* ТОЧНАЯ ширина поля — менять здесь (px); под 6 знаков заглавными */
+        max-width: none;           /* снять ограничение, иначе width упирается в 90px */
+    height: 28px;
+    padding: 2px 6px;
+    font: 500 14px/1.2 sans-serif;
+    color: #111;
+    background: #f2f2f2;       /* светлый серый фон поля — менять здесь */
+    border: 1px solid #000;    /* тонкая чёрная рамка — менять здесь */
+    border-radius: 6px;        /* скруглённые углы — менять здесь */
+    outline: none;
+    box-sizing: border-box;
+}
+.orientation-input::placeholder { color: #888; }
+.orientation-input.orient-left,
+.orientation-input.orient-right {
+    text-align: center;        /* текст по центру поля */
+    text-transform: uppercase; /* всегда заглавные буквы (визуально, значение не меняется) */
+}
+.orientation-input:focus { border-color: #0f766e; box-shadow: 0 0 0 2px rgba(15,118,110,.25); }
 .tool-group {
     display: flex; flex-direction: row; /* кнопки внутри группы — в ряд */
     align-items: center;
     gap: 8px;                          /* расстояние МЕЖДУ КНОПКАМИ внутри группы — менять здесь (px) */
     pointer-events: none;
+}
+/* Поле «Ориентировка» в «Разрезе» — чуть крупнее (28px / 16px) */
+.orientation-input.orient-long {
+    height: 26px;
+    font: 500 14px/1.2 sans-serif;
+    text-align: center;
+    text-transform: uppercase;
 }
 .tool-group .tool-btn { pointer-events: auto; }
 
@@ -455,3 +493,45 @@ select { cursor: pointer; }
     flex: 1 1 auto; min-width: 0; /* «ПК» — растягивается до конца поля рисовки */
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; /* многоточие при переполнении */
 }
+/* ===== Кнопка «Копировать» — светло-зелёная (как «Отмена»/«Обновить») ===== */
+.tool-btn#btn-copy-drawing {
+    background: linear-gradient(158deg, #fff8e7 30%, #f5ebd0 50%, #ecdeb8 100%) !important;
+    border-color: rgba(70,110,60,.45) !important;
+}
+
+/* ===== Всплывашка «Скопировано в буфер обмена» ===== */
+.copy-toast {
+    position: fixed;
+    left: 50%; top: 24px;
+    transform: translateX(-50%) translateY(-20px);
+    background: rgba(15,118,110,.92);
+    color: #fff;
+    font: 600 13px/1.2 sans-serif;
+    padding: 10px 16px;
+    border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 10000;
+}
+.copy-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+/* ===== Заблокированная карточка (например, «Отставание крепи» при нарисованном контуре) ===== */
+.card.locked {
+    opacity: .55;              /* приглушение — менять здесь */
+    filter: grayscale(100%);   /* серый вид — менять здесь */
+    pointer-events: none;      /* клики заблокированы */
+    position: relative;
+}
+.card.locked::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: rgba(255,255,255,.35);
+    border-radius: inherit;
+    pointer-events: none;
+}
+/* Иконка «Разрез» в режиме «без забоя» — линия забоя (правая вертикаль) скрыта */
+#btn-view-longitudinal.no-face .face-line { display: none; }

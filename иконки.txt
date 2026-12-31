@@ -1,0 +1,33 @@
+<!-- Иконка: «Наименование» — бирка с линиями текста -->
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 6h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/>
+    <line x1="8" y1="10" x2="16" y2="10"/>
+    <line x1="8" y1="14" x2="13" y2="14"/>
+</svg>
+
+<!-- Иконка: «Привязка» — геодезический маркер с основанием -->
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+    <circle cx="12" cy="9" r="2.5"/>
+    <ellipse cx="12" cy="20" rx="7" ry="2"/>
+</svg>
+
+<!-- Иконка: «Ориентировка» — компас со стрелкой N -->
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/>
+    <polygon points="12,5 15,14 12,12 9,14" fill="currentColor"/>
+    <text x="12" y="4" font-size="3" font-family="sans-serif" font-weight="bold" text-anchor="middle" fill="currentColor" stroke="none">N</text>
+</svg>
+
+<!-- Иконка: «Горизонт» — отметка уровня -1075 м -->
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Горизонтальная линия привязки -->
+    <line x1="3" y1="16" x2="14" y2="16"/>
+    <!-- Вертикальная выносная линия -->
+    <line x1="14" y1="16" x2="14" y2="9"/>
+    <!-- Засечка-стрелка (заполненная) -->
+    <polygon points="14,16 11,13 17,13" fill="currentColor"/>
+    <!-- Текст отметки -->
+    <text x="10" y="8" font-size="3.5" font-family="monospace" font-weight="bold" text-anchor="end" fill="currentColor" stroke="none">-1075</text>
+    <text x="10.5" y="8" font-size="2.5" font-family="monospace" text-anchor="start" fill="currentColor" stroke="none">м</text>
+</svg>

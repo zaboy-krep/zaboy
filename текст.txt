@@ -1,0 +1,21 @@
+   /* ===== РУЧНЫЕ ТЕКСТОВЫЕ ПОДПИСИ (инструмент «Текст») =====
+        Простой чёрный текст БЕЗ ореола/обводки.
+        Рисуется ТОЛЬКО в режиме «Сечение» — подпись привязана к сечению.
+        Кегль, цвет и жирность — менять в константах ниже. */
+     if (mode === 'section') {
+         const TXT_FONT_PX = 16;         // кегль подписи, px — менять здесь
+         const TXT_COLOR   = '#000000';  // цвет подписи (чёрный) — менять здесь
+         const TXT_WEIGHT  = 400;        // жирность (400 = обычный) — менять здесь
+         if (Array.isArray(state.manualTexts) && state.manualTexts.length && state.lastScale > 0) {
+             state.manualTexts.forEach(t => {
+                 const px_x = state.lastOffsetX + (t.x - state.lastMinX) * state.lastScale;
+                 const px_y = state.lastOffsetY + (state.lastMaxY - t.y) * state.lastScale;
+                 const safe = String(t.text)
+                     .replace(/&/g, '&amp;')
+                     .replace(/</g, '&lt;')
+                     .replace(/>/g, '&gt;')
+                     .replace(/"/g, '&quot;');
+                 svgHTML += `<text x="${px_x}" y="${px_y}" font-family="system-ui, -apple-system, sans-serif" font-size="${TXT_FONT_PX}" font-weight="${TXT_WEIGHT}" fill="${TXT_COLOR}">${safe}</text>`;
+             });
+         }
+     }

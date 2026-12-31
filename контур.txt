@@ -1,0 +1,238 @@
+    /* ===== ПАРАМЕТРЫ ТРАНСФОРМАЦИИ ДЛЯ ИНСТРУМЕНТА «КОНТУР» =====
+       Сохраняем ПОСЛЕ расчёта масштаба и ДО сборки svgHTML.
+       app.js использует их для магнита и перевода кликов в метры. */
+    state.lastScale   = scale;    // px на метр
+    state.lastOffsetX = offsetX;  // px
+    state.lastOffsetY = offsetY;  // px
+    state.lastMinX    = minX;     // м
+    state.lastMaxY    = maxY;     // м
+    let svgHTML = `<defs>
+<radialGradient id="rock-bg" cx="50%" cy="50%" r="75%">
+<stop offset="0%" stop-color="${ROCK_INNER}"/><stop offset="100%" stop-color="${ROCK_OUTER}"/>
+</radialGradient>
+<radialGradient id="contact-zone" cx="50%" cy="50%" r="50%">
+<stop offset="0%" stop-color="${CONTACT_INNER}" stop-opacity="${CONTACT_INNER_OP}"/><stop offset="100%" stop-color="${ROCK_OUTER}" stop-opacity="0"/>
+</radialGradient>
+<pattern id="mesh-pattern" width="${MESH_CELL}" height="${MESH_CELL}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<path d="M 0 0 L ${MESH_CELL} ${MESH_CELL} M ${MESH_CELL} 0 L 0 ${MESH_CELL}" stroke="${MESH_COLOR}" stroke-width="${MESH_STROKE}"/>
+</pattern>
+<pattern id="face-hatch" width="${FACE_CELL}" height="${FACE_CELL}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<line x1="0" y1="0" x2="0" y2="${FACE_CELL}" stroke="${FACE_COLOR}" stroke-width="${FACE_STROKE}" opacity="${FACE_OPACITY}"/>
+</pattern>
+</defs>`;
+    svgHTML += rockLayer(W, H);
+
+    /* ======================= СЕЧЕНИЕ ======================= */
+    if (mode === 'section') {
+         let pathD = '';
+         if (state.mergedContour && state.mergedContour.length > 2) {
+             // ручной контур: полигон из метров модели, замкнутый по Z
+             pathD = state.mergedContour.map((p, i) =>
+                 (i === 0 ? 'M ' : 'L ') + X(p.x) + ' ' + Y(p.y)
+             ).join(' ') + ' Z';
+         } else {
+             // стандартное сечение: почва → правый бок → свод → левый бок
+             pathD = `M ${X(-hw)} ${Y(0)} L ${X(hw)} ${Y(0)} L ${X(hw)} ${Y(res.h_wall)}`;
+             if (g.semi) pathD += ` A ${px(hw)} ${px(hw)} 0 0 0 ${X(-hw)} ${Y(res.h_wall)}`;
+             else pathD += ` A ${px(g.Rm)} ${px(g.Rm)} 0 0 0 ${X(g.x_j)} ${Y(g.y_j)}`
+                         + ` A ${px(g.Rb)} ${px(g.Rb)} 0 0 0 ${X(-g.x_j)} ${Y(g.y_j)}`
+                         + ` A ${px(g.Rm)} ${px(g.Rm)} 0 0 0 ${X(-hw)} ${Y(res.h_wall)}`;
+             pathD += ` L ${X(-hw)} ${Y(0)} Z`;
+         }
+        svgHTML += `<path d="${pathD}" fill="none" stroke="url(#contact-zone)" stroke-width="${px(CONTACT_WIDTH_M)}" opacity="${CONTACT_OPACITY}"/>`;
+        svgHTML += `<path d="${pathD}" fill="${VOID_FILL}" stroke="none"/>`;
+
+     /* ===== КРЕПЬ ТОЛЬКО НА СОХРАНЁННЫХ УЧАСТКАХ СТАРОГО КОНТУРА =====
+       Ручная обводка заменяет часть старой границы ломаной. Здесь контур
+       разбирается на «старые» участки (те, что уцелели) и новые. Анкеры,
+       сетка/каркасы и набрызг рисуются ТОЛЬКО по старым участкам. */
+     const mergedPts = (state.mergedContour && state.mergedContour.length > 2) ? state.mergedContour : null;
+     const KEEP_TOL_M = 0.02;   // допуск «анкер стоит на уцелевшем контуре», м — менять здесь
+
+     /* признак: точка лежит на ИСХОДНОМ контуре выработки (почва/бок/свод) */
+     const onOldContour = (p) => {
+         const t = 1e-4, hwl = res.h_wall;                 // t — допуск геометрии, м
+         if (Math.abs(p.y) <= t && p.x >= -hw - t && p.x <= hw + t) return true;            // почва
+         if (Math.abs(Math.abs(p.x) - hw) <= t && p.y >= -t && p.y <= hwl + t) return true; // бока
+         if (p.y < hwl - t) return false;
+         if (g.semi) return Math.abs(Math.hypot(p.x, p.y - hwl) - hw) <= t;                 // полуциркуль
+         if (p.y >= g.y_j - t) return Math.abs(Math.hypot(p.x, p.y - g.yCb_m) - g.Rb) <= t; // большая дуга
+         return Math.abs(Math.hypot(Math.abs(p.x) - g.cx_m, p.y - hwl) - g.Rm) <= t;        // малые дуги
+     };
+
+     /* непрерывные «старые» участки объединённого контура (обход по кругу) */
+     const oldRuns = (() => {
+         if (!mergedPts) return null;
+         const n = mergedPts.length;
+         const f = mergedPts.map(onOldContour);
+         if (f.every(Boolean)) return [mergedPts.slice()];
+         const out = [];
+         for (let i = 0; i < n; i++) {
+             if (f[i] && !f[(i - 1 + n) % n]) {
+                 const run = [];
+                 let k = i;
+                 while (f[k] && run.length <= n) { run.push(mergedPts[k]); k = (k + 1) % n; }
+                 if (run.length > 1) out.push(run);
+             }
+         }
+         return out;
+     })();
+
+     /* режим фильтрации включается, только если старые участки реально найдены */
+     const keepMode = !!(mergedPts && oldRuns && oldRuns.length);
+
+     /* расстояние от точки до уцелевших участков, м */
+     const distToRuns = (p) => {
+         let best = Infinity;
+         oldRuns.forEach(run => {
+             for (let i = 1; i < run.length; i++) {
+                 const a = run[i - 1], b = run[i];
+                 const dx = b.x - a.x, dy = b.y - a.y;
+                 const L2 = dx * dx + dy * dy;
+                 let u = L2 > 0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2 : 0;
+                 u = Math.max(0, Math.min(1, u));
+                 const d = Math.hypot(p.x - (a.x + dx * u), p.y - (a.y + dy * u));
+                 if (d < best) best = d;
+             }
+         });
+         return best;
+     };
+
+     /* путь крепи по уцелевшим участкам: minY — нижняя граница, м;
+        noFloor — не вести крепь по почве (как в штатном сечении) */
+     const pathAlongRuns = (minY, noFloor) => {
+         let d = '';
+         oldRuns.forEach(run => {
+             let open = false;
+             run.forEach(p => {
+                 const floorInner = Math.abs(p.y) <= 1e-6 && Math.abs(p.x) < hw - 1e-6;
+                 const ok = p.y >= minY - 1e-6 && !(noFloor && floorInner);
+                 if (!ok) { open = false; return; }
+                 d += (open ? ' L ' : ' M ') + X(p.x) + ' ' + Y(p.y);
+                 open = true;
+             });
+         });
+         return d.trim();
+     };
+
+     /* ---- НАБРЫЗГ: по уцелевшим участкам, кроме почвы ---- */
+     if (state.hasShot) {
+         const t_px = px(readShotThickness_m(res));
+         const mid = "shot-mask-" + Math.random().toString(36).slice(2, 7);
+         svgHTML += `<defs><mask id="${mid}"><path d="${pathD}" fill="#fff"/></mask></defs>`;
+         const sp = keepMode
+             ? pathAlongRuns(0, true)
+             : `M ${X(-hw)} ${Y(0)} L ${X(-hw)} ${Y(res.h_wall)}` + roofArcs(g, hw, res, X, Y, px) + ` L ${X(hw)} ${Y(0)}`;
+         if (sp) svgHTML += `<g mask="url(#${mid})"><path d="${sp}" fill="none" stroke="${SHOT_COLOR}" stroke-width="${t_px * 2}" stroke-linejoin="round" stroke-linecap="butt" opacity="${SHOT_OPACITY}"/></g>`;
+     }
+
+     /* ---- КОНТУР ВЫРАБОТКИ ---- */
+       /* ===== РУЧНАЯ СЕТКА (инструмент «Сетка») =====
+          Полоса сетки по обведённому участку контура. Штриховка — тот же
+          паттерн mesh-pattern, что у штатной сетки/армокаркаса; толщина
+          полосы = MESH_THICK_M (как в обычном режиме).
+          Полоса отстоит от контура на MM_GAP_PX и уходит ВНУТРЬ выработки,
+          поэтому чёрная линия контура НЕ перекрывается. Блок стоит ДО
+          отрисовки контура — линия дополнительно ложится поверх. */
+       if (Array.isArray(state.manualMeshes) && state.manualMeshes.length && scale > 0) {
+           const MM_GAP_PX = CONTOUR_W_PX / 2 + 0.75;  // зазор от линии контура, px — менять здесь
+           const MM_PROBE_M = 0.03;                    // шаг пробы «внутрь выработки», м — менять здесь
+           const gapM = MM_GAP_PX / scale;             // зазор в метрах
+           const thickM = MESH_THICK_M;                // толщина полосы, м — как у штатной сетки
+
+           /* полигон выработки: объединённый контур, если он есть */
+           const voidPoly = (state.mergedContour && state.mergedContour.length > 2) ? state.mergedContour : null;
+           const inPoly = (p, a) => {
+               let c = false;
+               for (let i = 0, j = a.length - 1; i < a.length; j = i++) {
+                   const xi = a[i].x, yi = a[i].y, xj = a[j].x, yj = a[j].y;
+                   if (((yi > p.y) !== (yj > p.y)) && (p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi)) c = !c;
+               }
+               return c;
+           };
+           /* «точка внутри выработки» — по полигону или аналитически по своду */
+           const insideVoid = (p) => {
+               if (voidPoly) return inPoly(p, voidPoly);
+               if (p.y <= 0) return false;
+               if (p.y <= res.h_wall) return Math.abs(p.x) < hw;
+               if (g.semi) return Math.hypot(p.x, p.y - res.h_wall) < hw;
+               if (p.y <= g.y_j) return Math.abs(p.x) < g.cx_m + Math.sqrt(Math.max(0, g.Rm * g.Rm - Math.pow(p.y - res.h_wall, 2)));
+               return Math.abs(p.x) < Math.sqrt(Math.max(0, g.Rb * g.Rb - Math.pow(p.y - g.yCb_m, 2)));
+           };
+           /* сдвиг ломаной ВНУТРЬ выработки на dist, м (нормаль к биссектрисе) */
+           const offsetIn = (pts, dist) => {
+               const n = pts.length, out = [];
+               for (let i = 0; i < n; i++) {
+                   const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+                   const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+                   let nx = -dy / L, ny = dx / L;
+                   if (!insideVoid({ x: pts[i].x + nx * MM_PROBE_M, y: pts[i].y + ny * MM_PROBE_M })) { nx = -nx; ny = -ny; }
+                   out.push({ x: pts[i].x + nx * dist, y: pts[i].y + ny * dist });
+               }
+               return out;
+           };
+           const mmPath = (a, head) => a.map((p, i) => ((i || head) ? 'L ' : 'M ') + X(p.x).toFixed(2) + ' ' + Y(p.y).toFixed(2)).join(' ');
+
+           state.manualMeshes.forEach(mm => {
+               const pts = mm && mm.points;
+               if (!Array.isArray(pts) || pts.length < 2) return;
+               const outer = offsetIn(pts, gapM);            // кромка у контура
+               const inner = offsetIn(pts, gapM + thickM);   // кромка вглубь выработки
+               const d = mmPath(outer, false) + ' ' + mmPath(inner.slice().reverse(), true) + ' Z';
+               svgHTML += `<path d="${d}" fill="url(#mesh-pattern)" stroke="none"/>`;
+           });
+       }
+     svgHTML += `<path d="${pathD}" fill="none" stroke="${CONTOUR_COLOR}" stroke-width="${CONTOUR_W_PX}" stroke-linejoin="round"/>`;
+
+     /* ---- СЕТКА / АРМОКАРКАСЫ: только по уцелевшим участкам ---- */
+     if ((state.hasMesh || state.hasFrame) && hasBolts && ring.length > 0) {
+         const m_px = px(MESH_THICK_M);                              // толщина ленты, px
+         const off = state.hasFrame ? MESH_SAG_FRAME : MESH_SAG_MESH; // свисание ниже анкера, м
+         // опора сетки — только анкеры, стоящие на уцелевшем контуре
+         const supportRing = keepMode ? ring.filter(a => distToRuns({ x: a.x, y: a.y }) <= KEEP_TOL_M) : ring;
+         if (supportRing.length > 0) {
+             const minY_m = Math.min(...supportRing.map(a => a.y));
+             const yEnd = Math.max(0, minY_m - off);
+             const mid = "mesh-mask-" + Math.random().toString(36).slice(2, 7);
+             svgHTML += `<defs><mask id="${mid}"><path d="${pathD}" fill="#fff"/></mask></defs>`;
+             let mp = '';
+             if (keepMode) {
+                 mp = pathAlongRuns(yEnd, true);
+             } else {
+                 const hasRoof = ring.some(a => a.y >= res.h_wall - MESH_ROOF_TOL);
+                 const contourX = y => {
+                     if (y <= res.h_wall) return hw;
+                     if (g.semi) return Math.sqrt(Math.max(0, hw * hw - Math.pow(y - res.h_wall, 2)));
+                     if (y <= g.y_j) return g.cx_m + Math.sqrt(Math.max(0, g.Rm * g.Rm - Math.pow(y - res.h_wall, 2)));
+                     return Math.sqrt(Math.max(0, g.Rb * g.Rb - Math.pow(y - g.yCb_m, 2)));
+                 };
+                 if (hasRoof) {
+                     const xE = contourX(yEnd);
+                     if (yEnd <= res.h_wall) {
+                         mp = `M ${X(-hw)} ${Y(yEnd)} L ${X(-hw)} ${Y(res.h_wall)}` + roofArcs(g, hw, res, X, Y, px) + ` L ${X(hw)} ${Y(yEnd)}`;
+                     } else if (g.semi) {
+                         mp = `M ${X(-xE)} ${Y(yEnd)} A ${px(hw)} ${px(hw)} 0 0 1 ${X(xE)} ${Y(yEnd)}`;
+                     } else if (yEnd <= g.y_j) {
+                         mp = `M ${X(-xE)} ${Y(yEnd)} A ${px(g.Rm)} ${px(g.Rm)} 0 0 1 ${X(-g.x_j)} ${Y(g.y_j)}`
+                            + ` A ${px(g.Rb)} ${px(g.Rb)} 0 0 1 ${X(g.x_j)} ${Y(g.y_j)}`
+                            + ` A ${px(g.Rm)} ${px(g.Rm)} 0 0 1 ${X(xE)} ${Y(yEnd)}`;
+                     } else {
+                         mp = `M ${X(-xE)} ${Y(yEnd)} A ${px(g.Rb)} ${px(g.Rb)} 0 0 1 ${X(xE)} ${Y(yEnd)}`;
+                     }
+                 } else {
+                     mp = `M ${X(-hw)} ${Y(yEnd)} L ${X(-hw)} ${Y(res.h_wall)} M ${X(hw)} ${Y(res.h_wall)} L ${X(hw)} ${Y(yEnd)}`;
+                 }
+             }
+             if (mp) svgHTML += `<g mask="url(#${mid})"><path d="${mp}" fill="none" stroke="url(#mesh-pattern)" stroke-width="${m_px * 2}" stroke-linejoin="round" stroke-linecap="butt"/></g>`;
+         }
+     }
+
+     /* ---- АНКЕРЫ: только стоящие на уцелевшем контуре ---- */
+     if (hasBolts) {
+         ring.forEach(a => {
+             if (keepMode && distToRuns({ x: a.x, y: a.y }) > KEEP_TOL_M) return; // анкер на заменённом участке — не рисуем
+             const len_px = px(boltExt);
+             const angle = Math.atan2(-a.ny, a.nx) * 180 / Math.PI;
+             svgHTML += `<g transform="translate(${X(a.x)}, ${Y(a.y)}) rotate(${angle})">${anchorBody(state.boltType, len_px, px)}</g>`;
+         });
+     }

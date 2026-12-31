@@ -1,4 +1,4 @@
-import { state } from './state.js';
+import { state, fmt } from './state.js';
 import { segmentIntersectsPolygon } from './geometry.js';
 import { buildWorkingPolygon, unionWithContours, polygonArea, polygonPerimeter } from './geometry.js';
 

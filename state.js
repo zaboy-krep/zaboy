@@ -8,6 +8,7 @@ export const fmt = (num, dec) => {
 
 export let state = {
 viewMode: 'section',          // 'section' | 'longitudinal'
+    longNoFace: false,   // «Разрез без забоя»: true — скрыть штриховку и линию забоя (повторный клик по «Разрез»)
 /* ===== ПАРАМЕТРЫ ВЫРАБОТКИ И КРЕПИ ===== */
  B: 4.5, H: 5.0, arch: 'v3',
  hasBolts: false, hasFrame: false, hasMesh: false, hasShot: false,
@@ -32,7 +33,9 @@ viewMode: 'section',          // 'section' | 'longitudinal'
  manualTextsSection: [],      // Тексты «Сечения» — массив {x, y, text} в метрах
  manualTextsLong: [],         // Тексты «Разреза» — массив {x, y, text} в метрах
  manualAnchorsSection: [],    // Анкеры «Сечения» — массив {x0, y0, x1, y1} в метрах (начало на контуре, конец в массиве)
- manualAnchorsLong: []        // Анкеры «Разреза» — массив {x0, y0, x1, y1} в метрах
+ manualAnchorsLong: [],        // Анкеры «Разреза» — массив {x0, y0, x1, y1} в метрах
+     manualDimsSection: [],
+     manualDimsLong: [],
 };
 
 export let prevWarningsCount = 0;
